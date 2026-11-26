@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BlueTarred · Hybrid AI</title>
+  </head>
+  <body>
+    <main class="app">
+      <header>
+        <h1>BlueTarred</h1>
+        <p class="sub">
+          Hybrid AI with Firebase AI Logic: Gemini Nano on-device, cloud Gemini
+          as fallback.
+        </p>
+      </header>
+
+      <section class="card">
+        <div class="row">
+          <span>On-device model (Gemini Nano)</span>
+          <strong id="device-status">checking…</strong>
+        </div>
+        <progress id="download-progress" max="1" value="0" hidden></progress>
+        <button id="init-device">Enable on-device model</button>
+        <p id="device-hint" class="hint" hidden></p>
+      </section>
+
+      <section class="card">
+        <label for="prompt">Prompt</label>
+        <textarea id="prompt" rows="4">Summarize in one sentence why on-device AI matters for privacy.</textarea>
+        <div class="row">
+          <label for="mode" class="inline">Inference mode</label>
+          <select id="mode"></select>
+        </div>
+        <button id="send">Generate</button>
+      </section>
+
+      <section class="card">
+        <div class="row">
+          <span>Answer</span>
+          <span id="source-badge" class="badge" hidden></span>
+        </div>
+        <pre id="output"></pre>
+      </section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
