@@ -5,7 +5,7 @@ import {
   Schema,
   type GenerativeModel,
 } from "firebase/ai";
-import { ai, CLOUD_MODEL } from "./model";
+import { ai, cloudModel } from "./model";
 import { langByCode } from "../config";
 
 export type Mode = (typeof InferenceMode)[keyof typeof InferenceMode];
@@ -104,13 +104,14 @@ const deviceSchema = {
 const models = new Map<string, GenerativeModel>();
 
 function modelFor(mode: Mode, from: string, to: string): GenerativeModel {
-  const key = `${mode}:${from}:${to}`;
+  const cloud = cloudModel();
+  const key = `${mode}:${cloud}:${from}:${to}`;
   let model = models.get(key);
   if (!model) {
     model = getGenerativeModel(ai, {
       mode,
       inCloudParams: {
-        model: CLOUD_MODEL,
+        model: cloud,
         generationConfig: {
           responseMimeType: "application/json",
           responseSchema: cloudSchema,

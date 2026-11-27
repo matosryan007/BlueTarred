@@ -1,6 +1,18 @@
 import "./style.css";
 import { InferenceMode } from "firebase/ai";
-import { CONFIDENCE_THRESHOLD, DEVICE_LANGS, LANGS, langByCode } from "./config";
+import { LANGS, langByCode } from "./config";
+import {
+  confidenceThreshold,
+  deviceLanguages,
+  initRemoteConfig,
+} from "./remoteConfig";
+import { signInWithGoogle, watchUser } from "./auth";
+import {
+  listConversations,
+  newConversationId,
+  saveConversation,
+  type SavedTurn,
+} from "./history";
 import { deviceStatus, initDevice, type DeviceStatus } from "./ai/device";
 import {
   emptyMemory,
@@ -24,6 +36,10 @@ const state = {
   memory: emptyMemory() as Memory,
   cloudConsent: false,
   device: "unsupported" as DeviceStatus,
+  uid: null as string | null,
+  save: false, // opt-in: store this conversation in Firestore
+  convId: newConversationId(),
+  turns: [] as SavedTurn[],
 };
 
 const listener = new Listener();
@@ -52,11 +68,6 @@ const fmt = (ms: number) => {
 // ---------- Setup ----------
 for (const s of ["A", "B"] as Side[]) {
   const select = q<HTMLSelectElement>(s, ".lang");
-  for (const l of LANGS) {
-    const tag = DEVICE_LANGS.has(l.code) ? "⚡" : "☁️";
-    select.add(new Option(`${l.name} ${tag}`, l.code));
-  }
-  select.value = state.lang[s];
   select.addEventListener("change", () => (state.lang[s] = select.value));
 
   q<HTMLButtonElement>(s, ".talk").addEventListener("click", () => onTalk(s));
@@ -80,8 +91,102 @@ if (!canListen) {
   }
 }
 
+/** Language menus mark which languages run on-device (⚡) vs cloud (☁️). */
+function fillLanguageMenus() {
+  const onDevice = deviceLanguages();
+  for (const s of ["A", "B"] as Side[]) {
+    const select = q<HTMLSelectElement>(s, ".lang");
+    select.replaceChildren(
+      ...LANGS.map(
+        (l) => new Option(`${l.name} ${onDevice.has(l.code) ? "⚡" : "☁️"}`, l.code),
+      ),
+    );
+    select.value = state.lang[s];
+  }
+}
+
 byId<HTMLButtonElement>("reset").addEventListener("click", reset);
 byId<HTMLButtonElement>("init-device").addEventListener("click", enableDevice);
+
+// ---------- Account, saving, history ----------
+watchUser((user) => {
+  state.uid = user?.uid ?? null;
+  byId<HTMLElement>("user-label").textContent = !user
+    ? "offline guest"
+    : user.isAnonymous
+      ? "guest"
+      : (user.displayName ?? user.email ?? "signed in");
+  byId<HTMLButtonElement>("signin").hidden = !user?.isAnonymous;
+  byId<HTMLInputElement>("save-toggle").disabled = !user;
+  byId<HTMLButtonElement>("history").disabled = !user;
+});
+
+byId<HTMLButtonElement>("signin").addEventListener("click", () =>
+  signInWithGoogle().catch((err) => {
+    console.error(err);
+    alertInline(`Google sign-in failed: ${(err as Error).message}`);
+  }),
+);
+
+byId<HTMLInputElement>("save-toggle").addEventListener("change", (e) => {
+  state.save = (e.target as HTMLInputElement).checked;
+  persist();
+});
+
+byId<HTMLButtonElement>("history").addEventListener("click", openHistory);
+
+function persist() {
+  if (!state.save || !state.uid || state.turns.length === 0) return;
+  void saveConversation(state.uid, {
+    id: state.convId,
+    langA: state.lang.A,
+    langB: state.lang.B,
+    summary: state.memory.summary,
+    entities: state.memory.entities,
+    turns: state.turns,
+  });
+}
+
+async function openHistory() {
+  const dialog = byId<HTMLDialogElement>("history-dialog");
+  const list = byId<HTMLElement>("history-list");
+  list.replaceChildren(el("p", "muted", "Loading…"));
+  dialog.showModal();
+  if (!state.uid) return;
+  try {
+    const convs = await listConversations(state.uid);
+    if (convs.length === 0) {
+      list.replaceChildren(el("p", "muted", "Nothing saved yet. Turn on 💾 Save during a conversation."));
+      return;
+    }
+    list.replaceChildren(
+      ...convs.map((c) => {
+        const d = el("details", "conv");
+        const sum = el("summary");
+        sum.append(
+          el("b", "", `${langByCode(c.langA).name} ↔ ${langByCode(c.langB).name}`),
+          ` · ${c.turns.length} turns `,
+          el("span", "when", c.updatedAt ? c.updatedAt.toDate().toLocaleString() : "saving…"),
+        );
+        const ol = el("ol");
+        for (const t of c.turns) {
+          const li = el("li");
+          li.append(el("div", "", t.text), el("div", "muted", `→ ${t.translation} ${t.via === "on_device" ? "⚡" : t.via === "in_cloud" ? "☁️" : ""}`));
+          ol.append(li);
+        }
+        d.append(sum, el("p", "muted", c.summary || ""), ol);
+        return d;
+      }),
+    );
+  } catch (err) {
+    console.error(err);
+    list.replaceChildren(el("p", "muted", `Couldn't load history: ${(err as Error).message}`));
+  }
+}
+
+function alertInline(msg: string) {
+  byId<HTMLElement>("user-label").textContent = msg;
+}
 
 // ---------- Chess-clock push-to-talk ----------
 async function onTalk(s: Side) {
@@ -143,12 +248,13 @@ async function handleTurn(s: Side, text: string) {
     const mode = await chooseMode(from, to);
     if (!mode) {
       fillBubble(pending, "Not translated (cloud not allowed).", text, null);
+      recordTurn(s, from, to, text, "", "none", 0);
       return;
     }
 
     let result = await translateTurn(text, from, to, state.memory, mode);
     let escalated = false;
-    if (result.via === "on_device" && result.confidence < CONFIDENCE_THRESHOLD) {
+    if (result.via === "on_device" && result.confidence < confidenceThreshold()) {
       const pct = Math.round(result.confidence * 100);
       if (await askConsent(`The on-device model is only ${pct}% sure of this translation. Re-check it with the cloud model?`)) {
         result = await translateTurn(text, from, to, state.memory, InferenceMode.ONLY_IN_CLOUD);
@@ -159,6 +265,7 @@ async function handleTurn(s: Side, text: string) {
     state.memory = remember(state.memory, from, text, result);
     fillBubble(pending, result.translation, text, result, escalated);
     renderMemory(result);
+    recordTurn(s, from, to, text, result.translation, result.via, result.ms);
     speak(result.translation, langByCode(to).speech);
   } catch (err) {
     console.error(err);
@@ -169,15 +276,29 @@ async function handleTurn(s: Side, text: string) {
   }
 }
 
+function recordTurn(
+  side: Side,
+  from: string,
+  to: string,
+  text: string,
+  translation: string,
+  via: SavedTurn["via"],
+  ms: number,
+) {
+  state.turns.push({ side, from, to, text, translation, via, ms });
+  persist();
+}
+
 /** Hybrid routing: on-device when possible, cloud only with consent. */
 async function chooseMode(from: string, to: string): Promise<Mode | null> {
-  const pairOnDevice = DEVICE_LANGS.has(from) && DEVICE_LANGS.has(to);
+  const onDevice = deviceLanguages();
+  const pairOnDevice = onDevice.has(from) && onDevice.has(to);
   state.device = await deviceStatus();
   if (pairOnDevice && state.device === "available") {
     return InferenceMode.PREFER_ON_DEVICE;
   }
   const reason = !pairOnDevice
-    ? `${[from, to].filter((c) => !DEVICE_LANGS.has(c)).map((c) => langByCode(c).name).join(" and ")} isn't available on-device yet.`
+    ? `${[from, to].filter((c) => !onDevice.has(c)).map((c) => langByCode(c).name).join(" and ")} isn't available on-device yet.`
     : "The on-device model isn't ready on this device.";
   return (await askConsent(reason)) ? InferenceMode.ONLY_IN_CLOUD : null;
 }
@@ -276,6 +397,8 @@ function reset() {
   state.memory = emptyMemory();
   state.clock = { A: 0, B: 0 };
   state.cloudConsent = false;
+  state.convId = newConversationId();
+  state.turns = [];
   for (const s of ["A", "B"] as Side[]) {
     q<HTMLElement>(s, ".feed").replaceChildren();
     q<HTMLElement>(s, ".live").textContent = "";
@@ -318,5 +441,8 @@ async function enableDevice() {
   }
 }
 
+fillLanguageMenus();
 render();
 void refreshDevice();
+// Activates values fetched last launch, then fetches for next launch.
+void initRemoteConfig().then(fillLanguageMenus);

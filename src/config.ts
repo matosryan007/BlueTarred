@@ -19,11 +19,6 @@ export const LANGS: Lang[] = [
 export const langByCode = (code: string): Lang =>
   LANGS.find((l) => l.code === code) ?? LANGS[0];
 
-// Languages Gemini Nano in Chrome accepts on-device (checked 2026-11-27).
-// Chrome aborts on-device requests that declare any other language.
-// TODO: load from Remote Config so new languages don't need a redeploy.
-export const DEVICE_LANGS = new Set(["en", "es", "fr", "de", "ja"]);
-
-// On-device answers below this self-reported confidence get a cloud re-check.
-// TODO: load from Remote Config.
-export const CONFIDENCE_THRESHOLD = 0.6;
+// The on-device language list, cloud model and confidence threshold come
+// from Remote Config (see src/remoteConfig.ts). Chrome aborts on-device
+// requests that declare a language outside that list.

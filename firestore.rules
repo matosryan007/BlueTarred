@@ -1,18 +1,31 @@
-rules_version='2'
+rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // Each signed-in user (anonymous or Google) owns their conversations.
+    match /users/{uid}/conversations/{convId} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validConversation(request.resource.data);
+    }
+
+    // Everything else is closed.
     match /{document=**} {
-      // This rule allows anyone with your database reference to view, edit,
-      // and delete all data in your database. It is useful for getting
-      // started, but it is configured to expire after 30 days because it
-      // leaves your app open to attackers. At that time, all client
-      // requests to your database will be denied.
-      //
-      // Make sure to write security rules for your app before that time, or
-      // else all client requests to your database will be denied until you
-      // update your rules.
-      allow read, write: if request.time < timestamp.date(2026, 12, 26);
+      allow read, write: if false;
+    }
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function validConversation(d) {
+      return d.keys().hasOnly(['langA', 'langB', 'summary', 'entities', 'turns', 'updatedAt'])
+        && d.langA is string && d.langA.size() <= 8
+        && d.langB is string && d.langB.size() <= 8
+        && d.summary is string && d.summary.size() <= 1000
+        && d.entities is list && d.entities.size() <= 20
+        && d.turns is list && d.turns.size() <= 200
+        && d.updatedAt == request.time;
     }
   }
 }

@@ -1,0 +1,19 @@
+{
+  "parameters": {
+    "cloud_model": {
+      "defaultValue": { "value": "gemini-3.5-flash-lite" },
+      "description": "Cloud Gemini model used when a turn runs in the cloud.",
+      "valueType": "STRING"
+    },
+    "device_languages": {
+      "defaultValue": { "value": "en,es,fr,de,ja" },
+      "description": "Comma-separated language codes Gemini Nano accepts on-device. Others go to the cloud with consent.",
+      "valueType": "STRING"
+    },
+    "confidence_threshold": {
+      "defaultValue": { "value": "0.6" },
+      "description": "On-device translations below this confidence (0-1) are offered a cloud re-check.",
+      "valueType": "NUMBER"
+    }
+  }
+}

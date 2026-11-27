@@ -15,7 +15,13 @@
       <button id="init-device" class="small">Enable on-device model</button>
       <span class="spacer"></span>
       <span id="consent-state" class="pill" hidden>☁️ cloud allowed</span>
+      <label class="save" title="Stores this conversation in your account (Firestore). Off by default.">
+        <input type="checkbox" id="save-toggle" /> 💾 Save
+      </label>
+      <button id="history" class="small ghost">History</button>
       <button id="reset" class="small ghost">New conversation</button>
+      <span id="user-label" class="user-label"></span>
+      <button id="signin" class="small ghost" hidden>Sign in with Google</button>
     </header>
 
     <main class="split">
@@ -69,6 +75,14 @@
           <button value="no" class="ghost">Not now</button>
           <button value="yes">Allow for this conversation</button>
         </div>
+      </form>
+    </dialog>
+
+    <dialog id="history-dialog" class="wide">
+      <h2>Saved conversations</h2>
+      <div id="history-list"></div>
+      <form method="dialog" class="actions">
+        <button>Close</button>
       </form>
     </dialog>
 
