@@ -24,6 +24,12 @@ export const app = initializeApp(firebaseConfig);
 // In dev, use the debug provider: a stable token from .env.local, or `true`
 // to have the SDK print a fresh token to the console for you to register.
 if (import.meta.env.DEV) {
+  if (!import.meta.env.VITE_APPCHECK_DEBUG_TOKEN) {
+    console.warn(
+      "VITE_APPCHECK_DEBUG_TOKEN not found in .env.local (check it has no BOM and restart `npm run dev`). " +
+        "Using a fresh debug token instead: register the one printed below in Firebase console > App Check, or cloud calls fail with 403.",
+    );
+  }
   (self as unknown as { FIREBASE_APPCHECK_DEBUG_TOKEN: string | boolean })
     .FIREBASE_APPCHECK_DEBUG_TOKEN =
     import.meta.env.VITE_APPCHECK_DEBUG_TOKEN || true;
