@@ -12,6 +12,9 @@ export const RC_DEFAULTS = {
   cloud_model: "gemini-3.5-flash-lite",
   device_languages: "en,es,fr,de,ja",
   confidence_threshold: 0.6,
+  tts_model: "gemini-3.1-flash-tts-preview",
+  tts_voice_a: "Kore",
+  tts_voice_b: "Puck",
 };
 
 const rc = getRemoteConfig(app);
@@ -50,3 +53,9 @@ export const confidenceThreshold = () => {
   const n = getValue(rc, "confidence_threshold").asNumber();
   return n > 0 && n <= 1 ? n : RC_DEFAULTS.confidence_threshold;
 };
+
+export const ttsModel = () => getValue(rc, "tts_model").asString();
+
+/** Gemini TTS prebuilt voice for each side of the screen. */
+export const ttsVoice = (side: "A" | "B") =>
+  getValue(rc, side === "A" ? "tts_voice_a" : "tts_voice_b").asString();

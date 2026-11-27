@@ -54,6 +54,16 @@ Status: ✅ done & verified · 🟡 built, needs a check by Ryan · ⬜ not star
 | E2 | No secrets committed (`.env.local` ignored) | ✅ |
 | E3 | App still works (cloud only) without Nano, Auth or Firestore available | 🟡 |
 
+## F. Speed and voice
+| # | Criterion | Status |
+|---|---|---|
+| F1 | Translation streams into the bubble; first words within ~1–2 s on-device (hardware-dependent) | 🟡 |
+| F2 | Cloud translation done in ~2 s (measured server-side: 1.0–1.1 s + 0.6 s App Check) | 🟡 server ✅, browser untested |
+| F3 | Memory notes (chips, summary, people & things) update in the background without blocking the next turn | 🟡 |
+| F4 | Low on-device confidence shows a "re-check ☁️" button instead of blocking | 🟡 |
+| F5 | 🔊 Natural voice (Gemini TTS via AI Logic, opt-in) reads every language incl. Ukrainian/Arabic | 🟡 API ✅ (uk-UA audio returned), browser untested |
+| F6 | Without natural voice: browser voice; if none exists for the language, a hint says so | 🟡 |
+
 ## 👤 Ryan's checklist (when back)
 1. Run the test script in `opinion-on-this-plan.md` / the chat (EN ↔ ES, then Ukrainian).
 2. Firebase console → Authentication → Sign-in method → enable **Anonymous** and **Google**.

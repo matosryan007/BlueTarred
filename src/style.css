@@ -77,6 +77,8 @@ button.ghost { background: transparent; color: var(--blue); border: 1px solid #c
 .bubble.mine { align-self: flex-end; background: #f1f5f9; color: #52606d; }
 .bubble.theirs { align-self: flex-start; background: color-mix(in srgb, var(--accent) 10%, #fff); }
 .bubble.theirs .text { font-size: 1.25rem; }
+.bubble.streaming .text::after { content: "▍"; opacity: 0.5; }
+.recheck { padding: 2px 8px; font-size: 0.75rem; border-radius: 999px; }
 .bubble.pending { color: #9aa5b1; font-style: italic; }
 .bubble .original { font-size: 0.8rem; color: #7b8794; margin-top: 4px; }
 .meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }

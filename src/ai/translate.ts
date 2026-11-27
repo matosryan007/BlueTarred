@@ -3,6 +3,7 @@ import {
   InferenceMode,
   InferenceSource,
   Schema,
+  ThinkingLevel,
   type GenerativeModel,
 } from "firebase/ai";
 import { ai, cloudModel } from "./model";
@@ -28,14 +29,21 @@ export interface Memory {
   recent: { lang: string; text: string }[];
 }
 
+/** Result of the fast step: just the translation, streamed. */
 export interface Translation {
   translation: string;
+  via: Via;
+  ms: number; // total time
+  firstMs: number; // time to first visible text
+}
+
+/** Result of the background step: notes that update the memory. */
+export interface Notes {
   resolvedReferences: Ref[];
   newEntities: Entity[];
   summary: string;
   confidence: number;
   via: Via;
-  ms: number;
 }
 
 export const emptyMemory = (): Memory => ({
@@ -44,11 +52,114 @@ export const emptyMemory = (): Memory => ({
   recent: [],
 });
 
-// Same response shape for both backends: Schema for cloud Gemini,
-// plain JSON Schema for Chrome's on-device responseConstraint.
-const cloudSchema = Schema.object({
+// Translation needs no deliberation: skip "thinking" in the cloud for speed.
+const fastCloudConfig = {
+  temperature: 0.2,
+  thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
+};
+
+const models = new Map<string, GenerativeModel>();
+
+function cached(key: string, make: () => GenerativeModel) {
+  let m = models.get(key);
+  if (!m) {
+    m = make();
+    models.set(key, m);
+  }
+  return m;
+}
+
+// ---------- Fast step: translation only, streamed ----------
+
+function translatorFor(mode: Mode, from: string, to: string) {
+  const cloud = cloudModel();
+  return cached(`t:${mode}:${cloud}:${from}:${to}`, () =>
+    getGenerativeModel(ai, {
+      mode,
+      inCloudParams: { model: cloud, generationConfig: fastCloudConfig },
+      onDeviceParams: {
+        createOptions: {
+          expectedInputs: [{ type: "text", languages: uniq(["en", from]) }],
+          expectedOutputs: [{ type: "text", languages: [to] }],
+        },
+      },
+    }),
+  );
+}
+
+function contextBlock(mem: Memory) {
+  const lines: string[] = [];
+  if (mem.summary) lines.push(`Conversation so far: ${mem.summary}`);
+  if (mem.entities.length) {
+    lines.push(
+      "Known: " + mem.entities.map((e) => `${e.name} (${e.note})`).join("; "),
+    );
+  }
+  if (mem.recent.length) {
+    lines.push(
+      "Last messages:\n" +
+        mem.recent.map((t) => `- [${langByCode(t.lang).name}] ${t.text}`).join("\n"),
+    );
+  }
+  return lines.join("\n");
+}
+
+function translatePrompt(text: string, from: string, to: string, mem: Memory) {
+  const fromName = langByCode(from).name;
+  const toName = langByCode(to).name;
+  const ctx = contextBlock(mem);
+  return `Translate the message from ${fromName} to ${toName} for a face-to-face conversation. Use the context to get pronouns, names and references right. Reply with only the ${toName} translation, nothing else.
+${ctx ? `\n${ctx}\n` : ""}
+Message: ${text}`;
+}
+
+/** Streams the translation; onText gets the full text so far. */
+export async function translateFast(
+  text: string,
+  from: string,
+  to: string,
+  mem: Memory,
+  mode: Mode,
+  onText: (soFar: string) => void,
+): Promise<Translation> {
+  const start = performance.now();
+  let firstMs = 0;
+  let soFar = "";
+  const result = await translatorFor(mode, from, to).generateContentStream(
+    translatePrompt(text, from, to, mem),
+  );
+  for await (const chunk of result.stream) {
+    const piece = chunk.text();
+    if (!piece) continue;
+    if (!firstMs) firstMs = Math.round(performance.now() - start);
+    soFar += piece;
+    onText(cleanup(soFar));
+  }
+  const response = await result.response;
+  return {
+    translation: cleanup(soFar),
+    via:
+      response.inferenceSource === InferenceSource.ON_DEVICE
+        ? "on_device"
+        : "in_cloud",
+    ms: Math.round(performance.now() - start),
+    firstMs: firstMs || Math.round(performance.now() - start),
+  };
+}
+
+/** Strips wrappers small models sometimes add ("Translation:", quotes). */
+function cleanup(s: string) {
+  return s
+    .trim()
+    .replace(/^(translation|traducción|traduction|übersetzung)\s*:\s*/i, "")
+    .replace(/^["“«](.*)["”»]$/s, "$1")
+    .trim();
+}
+
+// ---------- Background step: memory notes (structured JSON) ----------
+
+const cloudNotesSchema = Schema.object({
   properties: {
-    translation: Schema.string(),
     resolvedReferences: Schema.array({
       items: Schema.object({
         properties: { phrase: Schema.string(), refersTo: Schema.string() },
@@ -69,10 +180,9 @@ const cloudSchema = Schema.object({
 });
 
 const str = { type: "string" };
-const deviceSchema = {
+const deviceNotesSchema = {
   type: "object",
   properties: {
-    translation: str,
     resolvedReferences: {
       type: "array",
       items: {
@@ -92,130 +202,89 @@ const deviceSchema = {
     summary: str,
     confidence: { type: "number" },
   },
-  required: [
-    "translation",
-    "resolvedReferences",
-    "newEntities",
-    "summary",
-    "confidence",
-  ],
+  required: ["resolvedReferences", "newEntities", "summary", "confidence"],
 };
 
-const models = new Map<string, GenerativeModel>();
-
-function modelFor(mode: Mode, from: string, to: string): GenerativeModel {
+function notetakerFor(mode: Mode, from: string, to: string) {
   const cloud = cloudModel();
-  const key = `${mode}:${cloud}:${from}:${to}`;
-  let model = models.get(key);
-  if (!model) {
-    model = getGenerativeModel(ai, {
+  return cached(`n:${mode}:${cloud}:${from}:${to}`, () =>
+    getGenerativeModel(ai, {
       mode,
       inCloudParams: {
         model: cloud,
         generationConfig: {
+          ...fastCloudConfig,
           responseMimeType: "application/json",
-          responseSchema: cloudSchema,
-          temperature: 0.2,
+          responseSchema: cloudNotesSchema,
         },
       },
       onDeviceParams: {
-        // Declare exactly the languages in play; instructions are English.
         createOptions: {
-          expectedInputs: [{ type: "text", languages: uniq(["en", from]) }],
-          expectedOutputs: [{ type: "text", languages: uniq(["en", to]) }],
+          expectedInputs: [{ type: "text", languages: uniq(["en", from, to]) }],
+          expectedOutputs: [{ type: "text", languages: ["en"] }],
         },
-        promptOptions: { responseConstraint: deviceSchema },
+        promptOptions: { responseConstraint: deviceNotesSchema },
       },
-    });
-    models.set(key, model);
-  }
-  return model;
+    }),
+  );
 }
 
-function buildPrompt(text: string, from: string, to: string, mem: Memory) {
-  const fromName = langByCode(from).name;
-  const toName = langByCode(to).name;
-  const entities = mem.entities.length
-    ? mem.entities.map((e) => `- ${e.name} (${e.type}): ${e.note}`).join("\n")
-    : "(none yet)";
-  const recent = mem.recent.length
-    ? mem.recent
-        .map((t) => `[${langByCode(t.lang).name}] "${t.text}"`)
-        .join("\n")
-    : "(none yet)";
-
-  return `You are a live interpreter between two people in a face-to-face conversation.
-Translate the NEW MESSAGE from ${fromName} into ${toName}. Use the conversation context to resolve pronouns, names and references so the translation is natural and unambiguous.
-
-Conversation summary: ${mem.summary || "(start of conversation)"}
-Known people and things:
-${entities}
-Recent messages:
-${recent}
-
-NEW MESSAGE (${fromName}): "${text}"
-
-Answer in JSON:
-- translation: only the ${toName} translation of the new message.
-- resolvedReferences: words in the new message that point to something said earlier (like "it", "she", "there"), each with what it refers to, in English. Empty if none.
-- newEntities: people, objects or places first mentioned in the new message, with type and a short English note. Empty if none.
-- summary: updated summary of the whole conversation in English, at most 50 words.
-- confidence: number from 0 to 1, how sure you are the translation is accurate.`;
-}
-
-/** Translates one turn with the given inference mode. */
-export async function translateTurn(
+/** Updates the conversation notes after a turn. Runs off the critical path. */
+export async function takeNotes(
   text: string,
+  translation: string,
   from: string,
   to: string,
   mem: Memory,
   mode: Mode,
-): Promise<Translation> {
-  const start = performance.now();
-  const result = await modelFor(mode, from, to).generateContent(
-    buildPrompt(text, from, to, mem),
-  );
-  const ms = Math.round(performance.now() - start);
+): Promise<Notes> {
+  const entities = mem.entities.length
+    ? mem.entities.map((e) => `- ${e.name} (${e.type}): ${e.note}`).join("\n")
+    : "(none yet)";
+  const prompt = `You keep notes for a live interpreter. Read the newest message and its translation, then answer in JSON (all notes in English):
+- resolvedReferences: words in the newest message that point to something said earlier (like "it", "she", "there") and what each refers to. Empty if none.
+- newEntities: people, objects or places first mentioned in the newest message, with type and a short note. Empty if none.
+- summary: updated summary of the whole conversation, at most 50 words.
+- confidence: number from 0 to 1, how accurate the translation is.
+
+Summary so far: ${mem.summary || "(start of conversation)"}
+Known people and things:
+${entities}
+
+Newest message (${langByCode(from).name}): ${text}
+Translation (${langByCode(to).name}): ${translation}`;
+
+  const result = await notetakerFor(mode, from, to).generateContent(prompt);
   const via: Via =
     result.response.inferenceSource === InferenceSource.ON_DEVICE
       ? "on_device"
       : "in_cloud";
-  const raw = result.response.text();
-
   try {
-    const json = JSON.parse(raw) as Partial<Translation>;
+    const json = JSON.parse(result.response.text()) as Partial<Notes>;
     return {
-      translation: String(json.translation ?? "").trim(),
       resolvedReferences: json.resolvedReferences ?? [],
       newEntities: json.newEntities ?? [],
       summary: json.summary ?? mem.summary,
-      confidence: clamp(Number(json.confidence ?? 0.5)),
+      confidence: clamp(Number(json.confidence ?? 1)),
       via,
-      ms,
     };
   } catch {
-    // Model ignored the schema: treat the whole reply as the translation.
-    return {
-      translation: raw.trim(),
-      resolvedReferences: [],
-      newEntities: [],
-      summary: mem.summary,
-      confidence: 0.5,
-      via,
-      ms,
-    };
+    return { resolvedReferences: [], newEntities: [], summary: mem.summary, confidence: 1, via };
   }
 }
 
-/** Folds a finished turn into the memory (keeps the last 3 messages). */
-export function remember(
-  mem: Memory,
-  lang: string,
-  text: string,
-  t: Translation,
-): Memory {
+// ---------- Memory helpers ----------
+
+/** Adds a turn to the recent list right away (keeps the last 3). */
+export const addRecent = (mem: Memory, lang: string, text: string): Memory => ({
+  ...mem,
+  recent: [...mem.recent, { lang, text }].slice(-3),
+});
+
+/** Folds background notes into the memory. */
+export function applyNotes(mem: Memory, n: Notes): Memory {
   const entities = [...mem.entities];
-  for (const e of t.newEntities) {
+  for (const e of n.newEntities) {
     if (!e.name) continue;
     const i = entities.findIndex(
       (x) => x.name.toLowerCase() === e.name.toLowerCase(),
@@ -224,11 +293,12 @@ export function remember(
     else entities.push(e);
   }
   return {
-    summary: t.summary || mem.summary,
+    ...mem,
+    summary: n.summary || mem.summary,
     entities: entities.slice(-12),
-    recent: [...mem.recent, { lang, text }].slice(-3),
   };
 }
 
 const uniq = (xs: string[]) => [...new Set(xs)];
-const clamp = (n: number) => (Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0.5);
+const clamp = (n: number) =>
+  Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 1;

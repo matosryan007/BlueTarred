@@ -1,5 +1,5 @@
-// Speech in/out with browser APIs (not AI Logic): Web Speech API for
-// speech-to-text, speechSynthesis for text-to-speech.
+// Speech-to-text with the browser's Web Speech API (not AI Logic).
+// Text-to-speech lives in src/ai/voice.ts.
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const SR: any =
@@ -85,21 +85,4 @@ async function tryLocal(rec: any, lang: string): Promise<boolean> {
     /* not supported */
   }
   return false;
-}
-
-export function speak(text: string, lang: string) {
-  if (!("speechSynthesis" in globalThis) || !text) return;
-  speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = lang;
-  const prefix = lang.slice(0, 2).toLowerCase();
-  const voice = speechSynthesis
-    .getVoices()
-    .find((v) => v.lang.toLowerCase().startsWith(prefix));
-  if (voice) u.voice = voice;
-  speechSynthesis.speak(u);
-}
-
-export function stopSpeaking() {
-  if ("speechSynthesis" in globalThis) speechSynthesis.cancel();
 }

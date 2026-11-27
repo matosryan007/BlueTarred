@@ -5,6 +5,7 @@ import {
   confidenceThreshold,
   deviceLanguages,
   initRemoteConfig,
+  ttsVoice,
 } from "./remoteConfig";
 import { signInWithGoogle, watchUser } from "./auth";
 import {
@@ -15,14 +16,18 @@ import {
 } from "./history";
 import { deviceStatus, initDevice, type DeviceStatus } from "./ai/device";
 import {
+  addRecent,
+  applyNotes,
   emptyMemory,
-  remember,
-  translateTurn,
+  takeNotes,
+  translateFast,
   type Memory,
   type Mode,
+  type Notes,
   type Translation,
 } from "./ai/translate";
-import { canListen, Listener, speak, stopSpeaking } from "./speech";
+import { Voice } from "./ai/voice";
+import { canListen, Listener } from "./speech";
 
 type Side = "A" | "B";
 const other = (s: Side): Side => (s === "A" ? "B" : "A");
@@ -43,6 +48,8 @@ const state = {
 };
 
 const listener = new Listener();
+const voice = new Voice();
+let notesChain: Promise<void> = Promise.resolve(); // background notes run one at a time
 let ticker = 0;
 
 // ---------- DOM helpers ----------
@@ -128,6 +135,15 @@ byId<HTMLButtonElement>("signin").addEventListener("click", () =>
   }),
 );
 
+const voiceToggle = byId<HTMLInputElement>("voice-toggle");
+voiceToggle.checked = localStorage.getItem("naturalVoice") === "1";
+voice.natural = voiceToggle.checked;
+voiceToggle.addEventListener("change", () => {
+  voice.unlock();
+  voice.natural = voiceToggle.checked;
+  localStorage.setItem("naturalVoice", voice.natural ? "1" : "0");
+});
+
 byId<HTMLInputElement>("save-toggle").addEventListener("change", (e) => {
   state.save = (e.target as HTMLInputElement).checked;
   persist();
@@ -197,7 +213,8 @@ async function onTalk(s: Side) {
 }
 
 async function startTalking(s: Side) {
-  stopSpeaking();
+  voice.unlock(); // inside the click, so audio can play later
+  voice.stop();
   state.active = s;
   state.startedAt = performance.now();
   q<HTMLElement>(s, ".live").textContent = "Listening…";
@@ -238,42 +255,109 @@ async function handleTurn(s: Side, text: string) {
   render();
 
   addBubble(s, "mine", text);
-  const pending = addBubble(other(s), "theirs pending", "Translating…");
+  const bubble = addBubble(other(s), "theirs pending", "Translating…");
 
   try {
     if (from === to) {
-      fillBubble(pending, text, text, null);
+      fillBubble(bubble, text, text, null);
       return;
     }
     const mode = await chooseMode(from, to);
     if (!mode) {
-      fillBubble(pending, "Not translated (cloud not allowed).", text, null);
+      fillBubble(bubble, "Not translated (cloud not allowed).", text, null);
       recordTurn(s, from, to, text, "", "none", 0);
       return;
     }
 
-    let result = await translateTurn(text, from, to, state.memory, mode);
-    let escalated = false;
-    if (result.via === "on_device" && result.confidence < confidenceThreshold()) {
-      const pct = Math.round(result.confidence * 100);
-      if (await askConsent(`The on-device model is only ${pct}% sure of this translation. Re-check it with the cloud model?`)) {
-        result = await translateTurn(text, from, to, state.memory, InferenceMode.ONLY_IN_CLOUD);
-        escalated = true;
-      }
-    }
+    // Fast step: stream the translation straight into the bubble.
+    const t = await translateFast(text, from, to, state.memory, mode, (soFar) =>
+      streamInto(bubble, soFar),
+    );
+    state.memory = addRecent(state.memory, from, text);
+    fillBubble(bubble, t.translation, text, t);
+    const turnIndex = recordTurn(s, from, to, text, t.translation, t.via, t.ms);
+    void speakTo(other(s), t.translation, to);
 
-    state.memory = remember(state.memory, from, text, result);
-    fillBubble(pending, result.translation, text, result, escalated);
-    renderMemory(result);
-    recordTurn(s, from, to, text, result.translation, result.via, result.ms);
-    speak(result.translation, langByCode(to).speech);
+    // Background step: memory notes + confidence. Doesn't block the next turn.
+    queueNotes(s, text, t, from, to, mode, bubble, turnIndex);
   } catch (err) {
     console.error(err);
-    fillBubble(pending, `Error: ${(err as Error).message}`, text, null);
+    fillBubble(bubble, `Error: ${(err as Error).message}`, text, null);
   } finally {
     state.busy = false;
     render();
   }
+}
+
+async function speakTo(listener: Side, text: string, lang: string) {
+  const spoken = await voice.say(text, langByCode(lang).speech, ttsVoice(listener));
+  if (spoken === "none") {
+    q<HTMLElement>(listener, ".live").textContent =
+      `No ${langByCode(lang).name} voice in this browser. Turn on 🔊 Natural voice.`;
+  }
+}
+
+function queueNotes(
+  s: Side,
+  text: string,
+  t: Translation,
+  from: string,
+  to: string,
+  mode: Mode,
+  bubble: HTMLElement,
+  turnIndex: number,
+) {
+  notesChain = notesChain.then(async () => {
+    try {
+      const notes = await takeNotes(text, t.translation, from, to, state.memory, mode);
+      state.memory = applyNotes(state.memory, notes);
+      renderMemory(notes);
+      addChips(bubble, notes);
+      persist();
+      if (t.via === "on_device" && notes.confidence < confidenceThreshold()) {
+        offerRecheck(s, text, from, to, notes.confidence, bubble, turnIndex);
+      }
+    } catch (err) {
+      console.warn("Memory notes failed (translation is unaffected)", err);
+    }
+  });
+}
+
+/** Low on-device confidence: a button to re-run this turn in the cloud. */
+function offerRecheck(
+  s: Side,
+  text: string,
+  from: string,
+  to: string,
+  confidence: number,
+  bubble: HTMLElement,
+  turnIndex: number,
+) {
+  const pct = Math.round(confidence * 100);
+  const btn = el("button", "small ghost recheck", `Only ${pct}% sure · re-check ☁️`);
+  bubble.querySelector(".meta")?.append(btn);
+  btn.addEventListener("click", async () => {
+    if (
+      !(await askConsent(
+        `The on-device model is only ${pct}% sure of this translation. Re-check it with the cloud model?`,
+      ))
+    ) {
+      return;
+    }
+    btn.remove();
+    const t = await translateFast(
+      text,
+      from,
+      to,
+      state.memory,
+      InferenceMode.ONLY_IN_CLOUD,
+      (soFar) => streamInto(bubble, soFar),
+    );
+    fillBubble(bubble, t.translation, text, t, true);
+    state.turns[turnIndex] = { ...state.turns[turnIndex], translation: t.translation, via: t.via, ms: t.ms };
+    persist();
+    void speakTo(other(s), t.translation, to);
+  });
 }
 
 function recordTurn(
@@ -287,6 +371,7 @@ function recordTurn(
 ) {
   state.turns.push({ side, from, to, text, translation, via, ms });
   persist();
+  return state.turns.length - 1;
 }
 
 /** Hybrid routing: on-device when possible, cloud only with consent. */
@@ -324,33 +409,48 @@ function addBubble(s: Side, cls: string, text: string) {
   return b;
 }
 
+function streamInto(b: HTMLElement, soFar: string) {
+  b.classList.remove("pending");
+  b.classList.add("streaming");
+  b.querySelector(".text")!.textContent = soFar;
+  const feed = b.parentElement!;
+  feed.scrollTop = feed.scrollHeight;
+}
+
+const secs = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+
 function fillBubble(
   b: HTMLElement,
   translation: string,
   original: string,
-  r: Translation | null,
-  escalated = false,
+  t: Translation | null,
+  rechecked = false,
 ) {
-  b.classList.remove("pending");
+  b.classList.remove("pending", "streaming");
   b.replaceChildren(el("div", "text", translation));
-  if (r) b.append(el("div", "original", original));
+  if (t) b.append(el("div", "original", original));
   const meta = el("div", "meta");
-  if (r) {
-    const label =
-      r.via === "on_device"
-        ? `⚡ on-device · ${r.ms} ms`
-        : `☁️ cloud${escalated ? " (re-checked)" : ""} · ${r.ms} ms`;
-    meta.append(el("span", `badge ${r.via}`, label));
-    for (const ref of r.resolvedReferences) {
-      meta.append(el("span", "chip", `${ref.phrase} → ${ref.refersTo}`));
-    }
+  if (t) {
+    const where =
+      t.via === "on_device" ? "⚡ on-device" : `☁️ cloud${rechecked ? " (re-checked)" : ""}`;
+    const badge = el("span", `badge ${t.via}`, `${where} · ${secs(t.ms)}`);
+    badge.title = `First words after ${secs(t.firstMs)}, done after ${secs(t.ms)}`;
+    meta.append(badge);
   }
   b.append(meta);
   const feed = b.parentElement!;
   feed.scrollTop = feed.scrollHeight;
 }
 
-function renderMemory(last: Translation) {
+function addChips(b: HTMLElement, n: Notes) {
+  const meta = b.querySelector(".meta");
+  if (!meta) return;
+  for (const ref of n.resolvedReferences) {
+    meta.append(el("span", "chip", `${ref.phrase} → ${ref.refersTo}`));
+  }
+}
+
+function renderMemory(last: Notes) {
   byId<HTMLElement>("mem-summary").textContent =
     state.memory.summary || "Start talking…";
   const ents = byId<HTMLElement>("mem-entities");
@@ -393,7 +493,7 @@ function render() {
 
 function reset() {
   if (state.active || state.busy) return;
-  stopSpeaking();
+  voice.stop();
   state.memory = emptyMemory();
   state.clock = { A: 0, B: 0 };
   state.cloudConsent = false;
