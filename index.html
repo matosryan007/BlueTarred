@@ -3,46 +3,75 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>BlueTarred · Hybrid AI</title>
+    <title>BlueTarred · Live Translator</title>
   </head>
   <body>
-    <main class="app">
-      <header>
-        <h1>BlueTarred</h1>
-        <p class="sub">
-          Hybrid AI with Firebase AI Logic: Gemini Nano on-device, cloud Gemini
-          as fallback.
-        </p>
-      </header>
-
-      <section class="card">
-        <div class="row">
-          <span>On-device model (Gemini Nano)</span>
-          <strong id="device-status">checking…</strong>
-        </div>
+    <header class="topbar">
+      <strong class="brand">BlueTarred</strong>
+      <span class="nano">
+        Gemini Nano: <b id="device-status">checking…</b>
         <progress id="download-progress" max="1" value="0" hidden></progress>
-        <button id="init-device">Enable on-device model</button>
-        <p id="device-hint" class="hint" hidden></p>
+      </span>
+      <button id="init-device" class="small">Enable on-device model</button>
+      <span class="spacer"></span>
+      <span id="consent-state" class="pill" hidden>☁️ cloud allowed</span>
+      <button id="reset" class="small ghost">New conversation</button>
+    </header>
+
+    <main class="split">
+      <section class="side" data-side="A">
+        <div class="side-head">
+          <select class="lang" aria-label="Language, left speaker"></select>
+          <span class="clock">00:00</span>
+        </div>
+        <div class="feed" aria-live="polite"></div>
+        <div class="live"></div>
+        <button class="talk">🎙️ Tap to talk</button>
+        <form class="typebox">
+          <input placeholder="…or type and press Enter" aria-label="Type a message, left speaker" />
+        </form>
       </section>
 
-      <section class="card">
-        <label for="prompt">Prompt</label>
-        <textarea id="prompt" rows="4">Summarize in one sentence why on-device AI matters for privacy.</textarea>
-        <div class="row">
-          <label for="mode" class="inline">Inference mode</label>
-          <select id="mode"></select>
-        </div>
-        <button id="send">Generate</button>
-      </section>
+      <aside class="memory">
+        <h2>Conversation memory</h2>
+        <p class="hint-small">Kept on this device and sent inside each prompt.</p>
+        <h3>Summary</h3>
+        <p id="mem-summary" class="muted">Start talking…</p>
+        <h3>People &amp; things</h3>
+        <ul id="mem-entities"></ul>
+        <h3>Last resolved</h3>
+        <ul id="mem-refs"></ul>
+      </aside>
 
-      <section class="card">
-        <div class="row">
-          <span>Answer</span>
-          <span id="source-badge" class="badge" hidden></span>
+      <section class="side" data-side="B">
+        <div class="side-head">
+          <select class="lang" aria-label="Language, right speaker"></select>
+          <span class="clock">00:00</span>
         </div>
-        <pre id="output"></pre>
+        <div class="feed" aria-live="polite"></div>
+        <div class="live"></div>
+        <button class="talk">🎙️ Tap to talk</button>
+        <form class="typebox">
+          <input placeholder="…or type and press Enter" aria-label="Type a message, right speaker" />
+        </form>
       </section>
     </main>
+
+    <dialog id="consent">
+      <form method="dialog">
+        <h2>Use the cloud?</h2>
+        <p id="consent-reason"></p>
+        <p class="muted">
+          This message would be sent to Gemini in the cloud through Firebase.
+          Nothing leaves this device without your OK.
+        </p>
+        <div class="actions">
+          <button value="no" class="ghost">Not now</button>
+          <button value="yes">Allow for this conversation</button>
+        </div>
+      </form>
+    </dialog>
+
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

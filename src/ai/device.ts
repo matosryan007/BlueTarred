@@ -1,5 +1,5 @@
-import { InferenceMode } from "firebase/ai";
-import { modelFor } from "./model";
+import { getGenerativeModel, InferenceMode } from "firebase/ai";
+import { ai, CLOUD_MODEL } from "./model";
 
 // Chrome's built-in Prompt API (Gemini Nano). Not in TS's DOM lib yet.
 declare global {
@@ -31,7 +31,9 @@ export async function deviceStatus(): Promise<DeviceStatus> {
  * (e.g. a button click) or Chrome will refuse to start the download.
  */
 export async function initDevice(onProgress: (fraction: number) => void) {
-  await modelFor(InferenceMode.PREFER_ON_DEVICE).initializeDeviceModel(
-    onProgress,
-  );
+  const model = getGenerativeModel(ai, {
+    mode: InferenceMode.PREFER_ON_DEVICE,
+    inCloudParams: { model: CLOUD_MODEL },
+  });
+  await model.initializeDeviceModel(onProgress);
 }
