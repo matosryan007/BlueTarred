@@ -77,7 +77,7 @@ export class Voice {
     } catch (err) {
       console.warn("Natural voice failed", err);
       const msg = String((err as Error)?.message ?? err);
-      this.quotaHit = /429|quota/i.test(msg);
+      this.quotaHit = /429|quota/i.test(msg);
       // The connection dropped mid-request: treat it like being offline.
       if (!navigator.onLine || /failed to fetch|network/i.test(msg)) {
         return this.sayOnDevice(text, speechLang);
