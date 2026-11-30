@@ -4,7 +4,7 @@
 Hybridge: a context-aware hybrid live translator
 
 ## Tagline
-Two people, one laptop, two languages. Translated on-device by Gemini Nano, with the cloud only when you say so.
+Two people, one laptop, two languages. Translated on-device by Gemini Nano, with the cloud stepping in when it's needed.
 
 ## Inspiration
 At clinic and community-center front desks, staff talk every day with people who don't
@@ -57,7 +57,10 @@ TODO (Ryan): personal notes.
 
 ## What's next
 - An organization glossary (clinic terms, local place names) loaded through Remote Config.
-- An Android version with Gemini Nano through the same SDK.
+- A native Android version, using Gemini Nano on-device through Firebase AI Logic's
+  hybrid inference, so front-desk staff and field volunteers get private, offline
+  translation on the phone they already carry. Today the web app already runs in
+  Chrome on Android, using the cloud for every turn.
 
 ## Built with
 firebase-ai-logic, gemini-nano, gemini, chrome-prompt-api, app-check, remote-config,
