@@ -54,24 +54,48 @@ export class Voice {
       }
     }
     this.sources = [];
+    if ("speechSynthesis" in globalThis) speechSynthesis.cancel();
   }
 
-  /** Speaks text in the given language; returns false if it couldn't. */
   /** True after the TTS request failed because the daily quota is used up. */
   quotaHit = false;
 
+  /** Speaks text in the given language; returns false if it couldn't. */
   async say(text: string, speechLang: string, voiceName: string): Promise<boolean> {
     if (!text) return false;
     this.stop();
-    if (!navigator.onLine) return false;
+    this.quotaHit = false;
+    if (!navigator.onLine) return this.sayOnDevice(text, speechLang);
     try {
       await this.sayNatural(text, speechLang, voiceName);
       return true;
     } catch (err) {
       console.warn("Natural voice failed", err);
-      this.quotaHit = /429|quota/i.test(String((err as Error)?.message ?? err));
+      const msg = String((err as Error)?.message ?? err);
+      this.quotaHit = /429|quota/i.test(msg);
+      // The connection dropped mid-request: treat it like being offline.
+      if (!navigator.onLine || /failed to fetch|network/i.test(msg)) {
+        return this.sayOnDevice(text, speechLang);
+      }
       return false;
     }
+  }
+
+  /** Offline fallback: the browser's built-in voice for this language, if it has one. */
+  private sayOnDevice(text: string, lang: string): boolean {
+    if (!("speechSynthesis" in globalThis)) return false;
+    const voices = speechSynthesis.getVoices();
+    const prefix = lang.slice(0, 2).toLowerCase();
+    // Prefer an offline (local) voice; Chrome's "Google" voices need the network.
+    const voice =
+      voices.find((v) => v.localService && v.lang.toLowerCase().startsWith(prefix)) ??
+      voices.find((v) => v.lang.toLowerCase().startsWith(prefix));
+    if (!voice) return false;
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = lang;
+    u.voice = voice;
+    speechSynthesis.speak(u);
+    return true;
   }
 
   private async sayNatural(text: string, lang: string, voiceName: string) {
