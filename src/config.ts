@@ -14,6 +14,8 @@ export const LANGS: Lang[] = [
   { code: "ar", name: "Arabic", speech: "ar-SA" },
   { code: "ru", name: "Russian", speech: "ru-RU" },
   { code: "zh", name: "Chinese", speech: "zh-CN" },
+  { code: "it", name: "Italian", speech: "it-IT" },
+  { code: "hu", name: "Hungarian", speech: "hu-HU" },
 ];
 
 export const langByCode = (code: string): Lang =>
