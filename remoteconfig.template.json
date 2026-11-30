@@ -41,6 +41,13 @@
       },
       "description": "Natural voice used when translations are read to the right speaker.",
       "valueType": "STRING"
+    },
+    "ai_provider": {
+      "defaultValue": {
+        "value": "agent_platform"
+      },
+      "description": "Firebase AI Logic provider for cloud calls: agent_platform (Vertex AI Gemini API, billed via Blaze) or gemini_developer (Gemini Developer API).",
+      "valueType": "STRING"
     }
   }
 }

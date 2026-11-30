@@ -6,7 +6,7 @@ import {
   ThinkingLevel,
   type GenerativeModel,
 } from "firebase/ai";
-import { ai, cloudModel } from "./model";
+import { ai, aiProvider, cloudModel } from "./model";
 import { langByCode } from "../config";
 
 export type Mode = (typeof InferenceMode)[keyof typeof InferenceMode];
@@ -61,6 +61,7 @@ const fastCloudConfig = {
 const models = new Map<string, GenerativeModel>();
 
 function cached(key: string, make: () => GenerativeModel) {
+  key = `${aiProvider()}:${key}`; // a provider switch gets fresh models
   let m = models.get(key);
   if (!m) {
     m = make();
@@ -74,7 +75,7 @@ function cached(key: string, make: () => GenerativeModel) {
 function translatorFor(mode: Mode, from: string, to: string) {
   const cloud = cloudModel();
   return cached(`t:${mode}:${cloud}:${from}:${to}`, () =>
-    getGenerativeModel(ai, {
+    getGenerativeModel(ai(), {
       mode,
       inCloudParams: { model: cloud, generationConfig: fastCloudConfig },
       onDeviceParams: {
@@ -218,7 +219,7 @@ function notetakerFor(mode: Mode, from: string, to: string) {
   }
   const promptOptions = notesPromptOptions.get(key)!;
   const model = cached(key, () =>
-    getGenerativeModel(ai, {
+    getGenerativeModel(ai(), {
       mode,
       inCloudParams: {
         model: cloud,

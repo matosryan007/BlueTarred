@@ -1,5 +1,5 @@
 import { getGenerativeModel, ResponseModality, type GenerativeModel } from "firebase/ai";
-import { ai } from "./model";
+import { ai, aiProvider } from "./model";
 import { ttsModel } from "../remoteConfig";
 
 /**
@@ -13,10 +13,10 @@ const models = new Map<string, GenerativeModel>();
 
 function ttsFor(voiceName: string, languageCode: string) {
   const model = ttsModel();
-  const key = `${model}:${voiceName}:${languageCode}`;
+  const key = `${aiProvider()}:${model}:${voiceName}:${languageCode}`;
   let m = models.get(key);
   if (!m) {
-    m = getGenerativeModel(ai, {
+    m = getGenerativeModel(ai(), {
       model,
       generationConfig: {
         responseModalities: [ResponseModality.AUDIO],

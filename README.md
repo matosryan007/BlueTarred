@@ -27,7 +27,7 @@ where conversations are sensitive, Wi-Fi is unreliable, and a wrong "it" matters
 | **AI Logic (hybrid)** | [src/ai/translate.ts](src/ai/translate.ts) | `getGenerativeModel(ai, { mode, inCloudParams, onDeviceParams })` per language pair. `PREFER_ON_DEVICE` when the pair is supported on-device, `ONLY_IN_CLOUD` after consent. Structured JSON output on both backends (Chrome `responseConstraint` / Gemini `responseSchema`). `response.inferenceSource` drives the badge |
 | | [src/ai/device.ts](src/ai/device.ts) | `initializeDeviceModel()` downloads Gemini Nano after a click |
 | **App Check** | [src/firebase.ts](src/firebase.ts) | reCAPTCHA in production, debug token on localhost. Standard (cached) tokens: limited-use tokens added ~0.6 s to every cloud request |
-| **Remote Config** | [src/remoteConfig.ts](src/remoteConfig.ts), [remoteconfig.template.json](remoteconfig.template.json) | Cloud model name, on-device language list, confidence threshold, TTS model and voices. Values fetched now are used on the next launch |
+| **Remote Config** | [src/remoteConfig.ts](src/remoteConfig.ts), [remoteconfig.template.json](remoteconfig.template.json) | Cloud model name, AI Logic provider (Agent Platform / Gemini Developer API), on-device language list, confidence threshold, TTS model and voices. **Real-time updates:** a change published in the console reaches the running app within seconds, with no reload |
 | **Hosting** | [firebase.json](firebase.json) | Live demo |
 
 ### Hybrid routing

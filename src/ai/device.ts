@@ -31,7 +31,7 @@ export async function deviceStatus(): Promise<DeviceStatus> {
  * (e.g. a button click) or Chrome will refuse to start the download.
  */
 export async function initDevice(onProgress: (fraction: number) => void) {
-  const model = getGenerativeModel(ai, {
+  const model = getGenerativeModel(ai(), {
     mode: InferenceMode.PREFER_ON_DEVICE,
     inCloudParams: { model: cloudModel() },
   });

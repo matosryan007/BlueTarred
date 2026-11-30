@@ -3,6 +3,7 @@ import {
   fetchConfig,
   getRemoteConfig,
   getValue,
+  onConfigUpdate,
 } from "firebase/remote-config";
 import { app } from "./firebase";
 
@@ -15,6 +16,10 @@ export const RC_DEFAULTS = {
   tts_model: "gemini-3.1-flash-tts-preview",
   tts_voice_a: "Kore",
   tts_voice_b: "Puck",
+  // Firebase AI Logic provider for cloud calls: "agent_platform" (Vertex AI
+  // Gemini API, billed through the Blaze plan) or "gemini_developer"
+  // (Gemini Developer API, free tier or AI Studio prepaid credits).
+  ai_provider: "agent_platform",
 };
 
 const rc = getRemoteConfig(app);
@@ -24,19 +29,41 @@ rc.settings.minimumFetchIntervalMillis = import.meta.env.DEV
   : 60 * 60_000;
 
 /**
- * "Load for next startup": activate what was fetched last time right away,
- * then fetch new values in the background for the next launch.
+ * Start-up: activate what was fetched last time right away, fetch fresh values
+ * in the background, then listen for real-time updates. When someone publishes
+ * a change in the Firebase console, the running app picks it up within
+ * seconds, with no reload. onChange gets the names of the keys that changed.
  */
-export async function initRemoteConfig() {
+export async function initRemoteConfig(onChange: (keys: string[]) => void) {
   try {
     await activate(rc);
   } catch (err) {
     console.warn("Remote Config activate failed; using defaults", err);
   }
-  fetchConfig(rc).catch((err) =>
-    console.warn("Remote Config fetch failed; using cached/defaults", err),
-  );
+  fetchConfig(rc)
+    .then(() => activate(rc))
+    .then((changed) => {
+      if (changed) onChange(Object.keys(RC_DEFAULTS));
+    })
+    .catch((err) =>
+      console.warn("Remote Config fetch failed; using cached/defaults", err),
+    );
+
+  onConfigUpdate(rc, {
+    next: async (update) => {
+      await activate(rc);
+      onChange([...update.getUpdatedKeys()]);
+    },
+    error: (err) => console.warn("Remote Config real-time listener error", err),
+    complete: () => {},
+  });
 }
+
+export type AiProvider = "agent_platform" | "gemini_developer";
+export const aiProvider = (): AiProvider =>
+  getValue(rc, "ai_provider").asString() === "gemini_developer"
+    ? "gemini_developer"
+    : "agent_platform";
 
 export const cloudModel = () => getValue(rc, "cloud_model").asString();
 

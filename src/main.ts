@@ -528,8 +528,21 @@ async function enableDevice() {
   }
 }
 
+/** Remote Config changed while the app is running (real-time update). */
+function onRemoteConfigChange(keys: string[]) {
+  fillLanguageMenus();
+  if (keys.includes("device_languages")) warmCurrentPair();
+  const pill = byId<HTMLElement>("live-config");
+  pill.textContent = `⚙️ Live update: ${keys.join(", ")}`;
+  pill.hidden = false;
+  window.clearTimeout(livePillTimer);
+  livePillTimer = window.setTimeout(() => (pill.hidden = true), 6000);
+  console.info("Remote Config updated live:", keys);
+}
+let livePillTimer = 0;
+
 fillLanguageMenus();
 render();
 void refreshDevice();
 // Activates values fetched last launch, then fetches for next launch.
-void initRemoteConfig().then(fillLanguageMenus);
+void initRemoteConfig(onRemoteConfigChange);
