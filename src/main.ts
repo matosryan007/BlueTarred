@@ -34,7 +34,7 @@ function savedMode(s: Side): InputMode {
 }
 
 const state = {
-  lang: { A: "en", B: "es" } as Record<Side, string>,
+  lang: { A: "", B: "" } as Record<Side, string>, // "" = "Select language"
   active: null as Side | null, // who is talking right now
   busy: false, // a turn is being translated
   mode: { A: savedMode("A"), B: savedMode("B") } as Record<Side, InputMode>,
@@ -88,6 +88,7 @@ for (const s of ["A", "B"] as Side[]) {
   const select = q<HTMLSelectElement>(s, ".lang");
   select.addEventListener("change", () => {
     state.lang[s] = select.value;
+    render();
     warmCurrentPair();
   });
 
@@ -119,7 +120,7 @@ for (const s of ["A", "B"] as Side[]) {
     e.preventDefault();
     const input = form.querySelector("input")!;
     const text = input.value.trim();
-    if (!text || state.busy || state.active) return;
+    if (!text || state.busy || state.active || !langsChosen()) return;
     input.value = "";
     void handleTurn(s, text);
   });
@@ -133,7 +134,14 @@ function setMode(s: Side, mode: InputMode) {
   if (mode === "text") q<HTMLInputElement>(s, ".typebox input").focus();
 }
 
+/** Both sides have picked a language (the menus start on "Select language"). */
+const langsChosen = () => Boolean(state.lang.A && state.lang.B);
+
 function activateSide(s: Side) {
+  if (!langsChosen()) {
+    q<HTMLSelectElement>(s, ".lang").focus();
+    return;
+  }
   if (state.mode[s] === "text") {
     q<HTMLInputElement>(s, ".typebox input").focus();
   } else {
@@ -146,7 +154,10 @@ function fillLanguageMenus() {
   const onDevice = deviceLanguages();
   for (const s of ["A", "B"] as Side[]) {
     const select = q<HTMLSelectElement>(s, ".lang");
+    const placeholder = new Option("Select language", "");
+    placeholder.disabled = true;
     select.replaceChildren(
+      placeholder,
       ...LANGS.map(
         (l) => new Option(onDevice.has(l.code) ? l.name : `${l.name} (cloud)`, l.code),
       ),
@@ -388,7 +399,7 @@ function addChips(b: HTMLElement, n: Notes) {
 function render() {
   for (const s of ["A", "B"] as Side[]) {
     const talking = state.active === s;
-    const blocked = state.busy || (state.active !== null && !talking);
+    const blocked = state.busy || (state.active !== null && !talking) || !langsChosen();
     const mode = state.mode[s];
     const side = sideEl(s);
     side.classList.toggle("talking", talking);
@@ -407,8 +418,11 @@ function render() {
     q<HTMLFormElement>(s, ".typebox").hidden = mode !== "text";
     q<HTMLInputElement>(s, ".typebox input").disabled = blocked;
 
-    q<HTMLElement>(s, ".prompt").textContent =
-      mode === "text"
+    q<HTMLElement>(s, ".prompt").textContent = !state.lang[s]
+      ? "Select a language"
+      : !langsChosen()
+        ? "Waiting for the other side to pick a language…"
+        : mode === "text"
         ? ""
         : talking
           ? "Tap when done"
