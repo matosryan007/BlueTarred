@@ -53,7 +53,38 @@ knowing who "she" is and what "it" was.
 - Keeping context useful while staying inside the on-device token budget.
 
 ## What we learned
-TODO (Ryan): personal notes.
+- **Hybrid isn't one switch, it's a decision per task.** Translation runs on-device
+  when it can; the natural voice needs the cloud; offline, the voice falls back to the
+  browser's on-device one. Deciding where each piece runs, and why, shaped the whole
+  app.
+- **Know the on-device limits before designing around them.** Gemini Nano in Chrome
+  supports five languages, and Chrome aborts a request that declares any other
+  language. So instead of relying on fallback, we route each turn before calling the
+  model, from a language list we can change live in Remote Config.
+- **On-device is single-turn, so we built the memory ourselves.** There's no chat
+  history on-device, so a short summary, the people and things mentioned, and the last
+  few turns go into every prompt. That is what makes "she" and "it" translate
+  correctly.
+- **Speed came from many small fixes, not one big one.** Our first version took about
+  20 seconds per turn. We got it down by:
+  - streaming the translation and splitting off the memory work into a background
+    call;
+  - giving translations priority over that background call, since Gemini Nano
+    handles one request at a time;
+  - caching App Check tokens, because limited-use tokens added about 0.6 s to every
+    cloud call;
+  - speaking each sentence as soon as it's translated.
+- **Fluency beats showing off the tech.** We removed the cloud consent prompt, the
+  timers, the context chips and the Talk/Text switch. Each one was interesting to
+  build but slowed the conversation down. What's left is a clean back-and-forth, with
+  only a small On-device / Cloud marker.
+- **Remote Config is more than feature flags.** Real-time updates let us change the
+  cloud model, the AI provider and the voices while the app was running, with no
+  redeploy. That included switching from the Gemini Developer API to the Agent
+  Platform provider when we hit billing limits.
+- **Small prompt details matter for voice.** Naming the language in the TTS prompt
+  and asking for native pronunciation fixed accents that sounded wrong, for example in
+  Hungarian.
 
 ## What's next
 - An organization glossary (clinic terms, local place names) loaded through Remote Config.
