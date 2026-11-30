@@ -22,7 +22,7 @@ knowing who "she" is and what "it" was.
   people and things mentioned, recent turns) and sends it with every turn. Resolved
   references appear as chips (`she → daughter`, `it → fever`) and in a live memory panel.
 - **On-device first, cloud with consent.** Every message shows ⚡ on-device or ☁️ cloud.
-- **Natural voice (opt-in):** Gemini TTS reads translations in a natural voice, in every language.
+- **Natural voice:** Gemini TTS reads every translation aloud in a natural, human-sounding voice, in every language (including Ukrainian and Arabic).
 - **Plug and play, nothing stored.** No accounts, no history. Memory lives on screen and clears with ↺ or after 5 minutes of silence.
 
 ## How we built it with Firebase AI Logic
@@ -42,7 +42,7 @@ knowing who "she" is and what "it" was.
 - **App Check** (required) with limited-use tokens.
 - **Remote Config** holds the cloud model, on-device language list and confidence
   threshold, so routing changes without a redeploy.
-- **Gemini TTS** through AI Logic (`gemini-3.1-flash-tts-preview`), streamed PCM audio, as an opt-in natural voice.
+- **Gemini TTS** through AI Logic (`gemini-3.1-flash-tts-preview`), streamed PCM audio, as the app's only voice (no robotic fallback). Translation stays on-device; only the translated text goes to the cloud for speech.
 - **Speed:** each turn is a short, streamed translation-only call; the memory notes run in the background so the next speaker never waits.
 - **Hosting** serves the live demo.
 

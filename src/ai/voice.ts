@@ -3,10 +3,10 @@ import { ai } from "./model";
 import { ttsModel } from "../remoteConfig";
 
 /**
- * Speaks translations. Natural voice = Gemini TTS through Firebase AI Logic
- * (cloud, opt-in). Fallback = the browser's built-in voice (on-device).
+ * Speaks translations with a natural Gemini TTS voice through Firebase AI Logic.
+ * There is no robotic browser-voice fallback: without a connection, the
+ * translation is shown but not spoken.
  */
-export type Spoken = "natural" | "browser" | "none";
 
 const SAMPLE_RATE = 24000;
 const models = new Map<string, GenerativeModel>();
@@ -32,7 +32,6 @@ function ttsFor(voiceName: string, languageCode: string) {
 }
 
 export class Voice {
-  natural = false;
   private ctx: AudioContext | null = null;
   private sources: AudioBufferSourceNode[] = [];
   private nextStart = 0;
@@ -54,22 +53,20 @@ export class Voice {
       }
     }
     this.sources = [];
-    if ("speechSynthesis" in globalThis) speechSynthesis.cancel();
   }
 
-  /** Speaks text in the given language; returns which voice was used. */
-  async say(text: string, speechLang: string, voiceName: string): Promise<Spoken> {
-    if (!text) return "none";
+  /** Speaks text in the given language; returns false if it couldn't. */
+  async say(text: string, speechLang: string, voiceName: string): Promise<boolean> {
+    if (!text) return false;
     this.stop();
-    if (this.natural && navigator.onLine) {
-      try {
-        await this.sayNatural(text, speechLang, voiceName);
-        return "natural";
-      } catch (err) {
-        console.warn("Natural voice failed; using browser voice", err);
-      }
+    if (!navigator.onLine) return false;
+    try {
+      await this.sayNatural(text, speechLang, voiceName);
+      return true;
+    } catch (err) {
+      console.warn("Natural voice failed", err);
+      return false;
     }
-    return this.sayBrowser(text, speechLang) ? "browser" : "none";
   }
 
   private async sayNatural(text: string, lang: string, voiceName: string) {
@@ -113,20 +110,5 @@ export class Voice {
     this.nextStart = at + buf.duration;
     this.sources.push(src);
     src.onended = () => (this.sources = this.sources.filter((s) => s !== src));
-  }
-
-  /** Built-in voice; returns false if this browser has no voice for the language. */
-  private sayBrowser(text: string, lang: string): boolean {
-    if (!("speechSynthesis" in globalThis)) return false;
-    const prefix = lang.slice(0, 2).toLowerCase();
-    const voice = speechSynthesis
-      .getVoices()
-      .find((v) => v.lang.toLowerCase().startsWith(prefix));
-    if (!voice) return false;
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = lang;
-    u.voice = voice;
-    speechSynthesis.speak(u);
-    return true;
   }
 }

@@ -42,9 +42,9 @@ On-device inference is single-turn, so conversation memory is built by the app a
 included in each prompt instead of using `startChat`.
 
 Speech-to-text uses the browser's Web Speech API (on-device when Chrome has the
-language pack). Speech output is the browser voice by default, or an opt-in
-**🔊 Natural voice** from **Gemini TTS through Firebase AI Logic** (streamed audio,
-sends only the translated text).
+language pack). Translations are read aloud with a natural voice from
+**Gemini TTS through Firebase AI Logic** (streamed audio; sends only the translated
+text). There is no robotic fallback voice: offline, translations are shown but not spoken.
 
 ## Run locally
 

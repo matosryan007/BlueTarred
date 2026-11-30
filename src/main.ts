@@ -110,14 +110,6 @@ function fillLanguageMenus() {
 byId<HTMLButtonElement>("clear-memory").addEventListener("click", reset);
 byId<HTMLButtonElement>("init-device").addEventListener("click", enableDevice);
 
-const voiceToggle = byId<HTMLInputElement>("voice-toggle");
-voiceToggle.checked = localStorage.getItem("naturalVoice") === "1";
-voice.natural = voiceToggle.checked;
-voiceToggle.addEventListener("change", () => {
-  voice.unlock();
-  voice.natural = voiceToggle.checked;
-  localStorage.setItem("naturalVoice", voice.natural ? "1" : "0");
-});
 
 // ---------- Chess-clock push-to-talk ----------
 async function onTalk(s: Side) {
@@ -207,9 +199,10 @@ async function handleTurn(s: Side, text: string) {
 
 async function speakTo(listener: Side, text: string, lang: string) {
   const spoken = await voice.say(text, langByCode(lang).speech, ttsVoice(listener));
-  if (spoken === "none") {
-    q<HTMLElement>(listener, ".live").textContent =
-      `No ${langByCode(lang).name} voice in this browser. Turn on 🔊 Natural voice.`;
+  if (!spoken) {
+    q<HTMLElement>(listener, ".live").textContent = navigator.onLine
+      ? "Couldn't play the voice this time. The translation is above."
+      : "Offline: the translation is shown but not spoken.";
   }
 }
 
