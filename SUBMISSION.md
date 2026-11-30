@@ -39,7 +39,7 @@ knowing who "she" is and what "it" was.
 - **Designed around hybrid limits.** On-device is single-turn, so memory lives in the
   prompt instead of `startChat`.
 - **`response.inferenceSource`** drives the ⚡/☁️ badge and timing.
-- **App Check** (required) with limited-use tokens.
+- **App Check** (required), with cached standard tokens: limited-use tokens added ~0.6 s to every cloud call, too slow for live conversation.
 - **Remote Config** holds the cloud model, on-device language list and confidence
   threshold, so routing changes without a redeploy.
 - **Gemini TTS** through AI Logic (`gemini-3.1-flash-tts-preview`), streamed PCM audio, as the app's only voice (no robotic fallback). Translation stays on-device; only the translated text goes to the cloud for speech.
