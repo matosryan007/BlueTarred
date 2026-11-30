@@ -60,6 +60,7 @@ Status: Done = done & verified · Check = built, needs a check by Ryan · Ryan =
 | F3 | Memory notes (summary, people & things, resolved references) update in the background without blocking the next turn | Check |
 | F4 | (Removed) Cloud re-check button | Done |
 | F5 | Natural voice (Gemini TTS via AI Logic) is the only voice and reads every language incl. Ukrainian/Arabic | Check: API done (uk-UA audio returned), browser untested |
+| F7 | Speech starts sentence by sentence while the translation is still streaming (next sentence's audio is requested during playback; order kept) | Check |
 | F6 | Offline only: browser's on-device voice as fallback (prefers a local voice); if none exists for the language, a hint says so | Check |
 
 ## Ryan's checklist (when back)

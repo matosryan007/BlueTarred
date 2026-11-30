@@ -210,6 +210,7 @@ async function handleTurn(s: Side, text: string) {
   render();
 
   addBubble(s, "mine", text);
+  let speech: ReturnType<typeof startSpeech> | null = null;
   const bubble = addBubble(other(s), "theirs pending", "Translating…");
 
   try {
@@ -218,19 +219,23 @@ async function handleTurn(s: Side, text: string) {
       return;
     }
     const mode = await chooseMode(from, to);
-    // Fast step: stream the translation straight into the bubble.
-    const t = await translateFast(text, from, to, state.memory, mode, (soFar) =>
-      streamInto(bubble, soFar),
-    );
+    // Fast step: stream the translation straight into the bubble, and start
+    // speaking each sentence as soon as it's complete.
+    speech = startSpeech(other(s), to);
+    const t = await translateFast(text, from, to, state.memory, mode, (soFar) => {
+      streamInto(bubble, soFar);
+      speech?.push(soFar);
+    });
     state.memory = addRecent(state.memory, from, text);
     fillBubble(bubble, t.translation, t.via);
     console.info(`Translated ${from}→${to} ${t.via === "on_device" ? "on-device" : "in the cloud"} in ${t.ms} ms`);
-    void speakTo(other(s), t.translation, to);
+    void finishSpeech(other(s), speech, t.translation, to);
 
     // Background step: memory notes (context for later turns). Doesn't block the next turn.
     pendingNotes.push({ turn: { text, translation: t.translation, from, to }, mode, gen: memoryGen });
   } catch (err) {
     console.error(err);
+    voice.stop(); // don't keep reading a translation that failed halfway
     fillBubble(bubble, `Error: ${(err as Error).message}`);
   } finally {
     state.busy = false;
@@ -241,9 +246,21 @@ async function handleTurn(s: Side, text: string) {
   }
 }
 
-async function speakTo(listener: Side, text: string, lang: string) {
+/** Starts reading a translation to the listener, sentence by sentence, as it streams in. */
+function startSpeech(listener: Side, lang: string) {
   const l = langByCode(lang);
-  const spoken = await voice.say(text, l.speech, ttsVoice(listener, lang), l.name);
+  return voice.begin(l.speech, ttsVoice(listener, lang), l.name);
+}
+
+/** Speaks whatever is left once the translation is complete; shows a hint if it couldn't. */
+async function finishSpeech(
+  listener: Side,
+  speech: ReturnType<typeof startSpeech> | null,
+  text: string,
+  lang: string,
+) {
+  if (!speech) return;
+  const spoken = await speech.end(text);
   if (!spoken) {
     q<HTMLElement>(listener, ".live").textContent = !navigator.onLine
       ? `Offline: this device has no ${langByCode(lang).name} voice, so the translation is shown but not spoken.`

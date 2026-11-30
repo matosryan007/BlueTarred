@@ -32,6 +32,24 @@ function ttsFor(voiceName: string, languageCode: string) {
   return m;
 }
 
+const MIN_SENTENCE = 8;
+
+/** Strips a leading quote mark the model sometimes adds (cleanup removes it at the end). */
+const stripOpeningQuote = (s: string) => s.replace(/^\s*["“«]/, "");
+
+/**
+ * End index of the last complete sentence in text, searching from "from".
+ * A sentence ends with . ! ? … or Arabic ؟ followed by a space, or with
+ * CJK 。 ！ ？ (no space needed). Returns "from" if none is complete yet.
+ */
+function lastSentenceEnd(text: string, from: number): number {
+  const re = /[.!?؟…]+["”»')\]]*\s+|[。！？]+/g;
+  re.lastIndex = from;
+  let end = from;
+  for (let m = re.exec(text); m; m = re.exec(text)) end = m.index + m[0].length;
+  return end;
+}
+
 export class Voice {
   private ctx: AudioContext | null = null;
   private sources: AudioBufferSourceNode[] = [];
@@ -54,33 +72,105 @@ export class Voice {
       }
     }
     this.sources = [];
+    this.nextStart = 0;
     if ("speechSynthesis" in globalThis) speechSynthesis.cancel();
   }
 
-  /** True after the TTS request failed because the daily quota is used up. */
+  /** True after a TTS request failed because the daily quota is used up. */
   quotaHit = false;
 
-  /** Speaks text in the given language; returns false if it couldn't. */
-  async say(
-    text: string,
-    speechLang: string,
-    voiceName: string,
-    languageName: string,
-  ): Promise<boolean> {
-    if (!text) return false;
+  /**
+   * Speaks a translation while it is still being written, sentence by
+   * sentence. Call push() with the text so far as it streams in; each
+   * sentence is spoken as soon as it's complete, while the rest is still
+   * being translated. Call end() with the final text to speak what's left;
+   * it resolves to false if any part couldn't be spoken.
+   */
+  begin(speechLang: string, voiceName: string, languageName: string) {
     this.stop();
     this.quotaHit = false;
-    if (!navigator.onLine) return this.sayOnDevice(text, speechLang);
+    const gen = this.generation;
+    let spokenUpTo = 0;
+    let parts = 0;
+    let chain: Promise<boolean> = Promise.resolve(true);
+
+    const speak = (sentence: string) => {
+      parts++;
+      // The audio request starts right away (overlapping the previous
+      // sentence's playback); playback itself stays in order.
+      const audio = this.requestAudio(sentence, speechLang, voiceName, languageName);
+      chain = chain.then(async (ok) => (await this.play(audio, sentence, speechLang, gen)) && ok);
+    };
+
+    return {
+      push: (soFar: string) => {
+        const text = stripOpeningQuote(soFar);
+        const end = lastSentenceEnd(text, spokenUpTo);
+        const sentence = text.slice(spokenUpTo, end).trim();
+        // Very short pieces ("Dr.", "Ok.") wait to be joined with the next sentence.
+        if (sentence.length < MIN_SENTENCE) return;
+        spokenUpTo = end;
+        speak(sentence);
+      },
+      end: async (full: string): Promise<boolean> => {
+        const rest = stripOpeningQuote(full).slice(spokenUpTo).trim();
+        spokenUpTo = Number.MAX_SAFE_INTEGER;
+        if (rest) speak(rest);
+        const ok = await chain;
+        return ok && parts > 0;
+      },
+    };
+  }
+
+  /** Starts the natural-voice request for one sentence (null when offline). */
+  private requestAudio(text: string, lang: string, voiceName: string, languageName: string) {
+    if (!navigator.onLine) return null;
+    this.unlock();
+    // Naming the language makes the model use native pronunciation and
+    // intonation instead of reading it with an English accent.
+    const p = ttsFor(voiceName, lang).generateContentStream(
+      `Read this ${languageName} text aloud as a native ${languageName} speaker, ` +
+        `with natural ${languageName} pronunciation and intonation, ` +
+        `in a warm, calm conversational tone: ${text}`,
+    );
+    p.catch(() => {}); // handled in play(); avoids an "unhandled rejection" warning meanwhile
+    return p;
+  }
+
+  /** Plays one sentence after the ones before it; false if it couldn't be spoken. */
+  private async play(
+    audio: ReturnType<Voice["requestAudio"]>,
+    text: string,
+    lang: string,
+    gen: number,
+  ): Promise<boolean> {
+    if (gen !== this.generation) return true; // stopped meanwhile
+    if (!audio) return this.sayOnDevice(text, lang);
     try {
-      await this.sayNatural(text, speechLang, voiceName, languageName);
+      const result = await audio;
+      const ctx = this.ctx!;
+      let gotAudio = false;
+      for await (const chunk of result.stream) {
+        if (gen !== this.generation) return true;
+        for (const c of chunk.candidates ?? []) {
+          for (const part of c.content?.parts ?? []) {
+            if ("inlineData" in part && part.inlineData?.data) {
+              this.queuePcm(part.inlineData.data, ctx);
+              gotAudio = true;
+            }
+          }
+        }
+      }
+      if (!gotAudio) throw new Error("TTS returned no audio");
       return true;
     } catch (err) {
+      if (gen !== this.generation) return true;
       console.warn("Natural voice failed", err);
       const msg = String((err as Error)?.message ?? err);
-      this.quotaHit = /429|quota/i.test(msg);
+      if (/429|quota/i.test(msg)) this.quotaHit = true;
       // The connection dropped mid-request: treat it like being offline.
       if (!navigator.onLine || /failed to fetch|network/i.test(msg)) {
-        return this.sayOnDevice(text, speechLang);
+        return this.sayOnDevice(text, lang);
       }
       return false;
     }
@@ -99,35 +189,8 @@ export class Voice {
     const u = new SpeechSynthesisUtterance(text);
     u.lang = lang;
     u.voice = voice;
-    speechSynthesis.speak(u);
+    speechSynthesis.speak(u); // queues after any earlier sentence
     return true;
-  }
-
-  private async sayNatural(text: string, lang: string, voiceName: string, languageName: string) {
-    this.unlock();
-    const ctx = this.ctx!;
-    const gen = this.generation;
-    this.nextStart = ctx.currentTime;
-    // Naming the language makes the model use native pronunciation and
-    // intonation instead of reading it with an English accent.
-    const result = await ttsFor(voiceName, lang).generateContentStream(
-      `Read this ${languageName} text aloud as a native ${languageName} speaker, ` +
-        `with natural ${languageName} pronunciation and intonation, ` +
-        `in a warm, calm conversational tone: ${text}`,
-    );
-    let gotAudio = false;
-    for await (const chunk of result.stream) {
-      if (gen !== this.generation) return; // stopped meanwhile
-      for (const c of chunk.candidates ?? []) {
-        for (const part of c.content?.parts ?? []) {
-          if ("inlineData" in part && part.inlineData?.data) {
-            this.queuePcm(part.inlineData.data, ctx);
-            gotAudio = true;
-          }
-        }
-      }
-    }
-    if (!gotAudio) throw new Error("TTS returned no audio");
   }
 
   private queuePcm(base64: string, ctx: AudioContext) {
