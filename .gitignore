@@ -72,5 +72,8 @@ node_modules/
 .env.local
 *.local
 
+# MCP config (holds the Google Stitch API key)
+.mcp.json
+
 # Build output
 dist/
