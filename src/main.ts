@@ -388,7 +388,6 @@ function fillBubble(
 ) {
   b.classList.remove("pending", "streaming");
   b.replaceChildren(el("div", "text", translation));
-  if (t) b.append(el("div", "original", original));
   const meta = el("div", "meta");
   if (t) {
     const where =

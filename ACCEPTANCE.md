@@ -20,7 +20,7 @@ Status: ✅ done & verified · 🟡 built, needs a check by Ryan · ⬜ not star
 | B2 | The whole side is the control: tap to start talking, tap again to finish; other side locked meanwhile | 🟡 browser ✅ (start/stop states), real mic untested |
 | B3 | Each side has a Talk / Text switch (remembered); Text mode shows a type box and tapping the side focuses it | ✅ checked in browser |
 | B4 | Live transcript while talking; Talk is disabled when the browser has no speech input | 🟡 |
-| B5 | Translation appears on the other side, large, with the original underneath | 🟡 |
+| B5 | Translation appears on the other side, large (no original text underneath) | 🟡 |
 | B6 | Translation is read aloud in the listener's language | 🟡 |
 | B7 | ↺ icon in the memory panel clears the conversation (see D4) | 🟡 |
 

@@ -92,7 +92,6 @@ button.ghost { background: transparent; color: var(--blue); border: 1px solid #c
 .bubble.streaming .text::after { content: "▍"; opacity: 0.5; }
 .recheck { padding: 2px 8px; font-size: 0.75rem; border-radius: 999px; }
 .bubble.pending { color: #9aa5b1; font-style: italic; }
-.bubble .original { font-size: 0.8rem; color: #7b8794; margin-top: 4px; }
 .meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .meta:empty { display: none; }
 .badge, .chip { font-size: 0.75rem; padding: 2px 8px; border-radius: 999px; }
