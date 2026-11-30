@@ -103,16 +103,22 @@ button.ghost { background: transparent; color: var(--blue); border: 1px solid #c
 
 .prompt {
   text-align: center;
-  font-size: 1.2rem;
+  font-size: 1.4rem;
   font-weight: 600;
   color: var(--accent);
-  padding: 18px;
-  border: 2px dashed color-mix(in srgb, var(--accent) 40%, transparent);
-  border-radius: 14px;
+  padding: 12px;
 }
-.side.talking .prompt { color: #dc2626; border-color: #dc2626; border-style: solid; }
-.side.waiting .prompt { color: #9aa5b1; border-color: #e4e7eb; }
+.side.talking .prompt { color: #dc2626; }
+.side.waiting .prompt { color: #9aa5b1; }
 .prompt:empty { display: none; }
+/* Before this side has any messages, the prompt sits in the middle of the box. */
+.feed:empty { display: none; }
+.feed:empty ~ .prompt {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
 .typebox input {
   width: 100%;
   font: inherit;
