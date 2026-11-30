@@ -44,7 +44,7 @@ included in each prompt instead of using `startChat`.
 Speech-to-text uses the browser's Web Speech API (on-device when Chrome has the
 language pack). Translations are read aloud with a natural voice from
 **Gemini TTS through Firebase AI Logic** (streamed audio; sends only the translated
-text). There is no robotic fallback voice: offline, translations are shown but not spoken.
+text). Offline, it falls back to the browser's built-in on-device voice, so the voice is hybrid too.
 
 ## Run locally
 

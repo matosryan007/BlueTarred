@@ -60,7 +60,7 @@ Status: Done = done & verified · Check = built, needs a check by Ryan · Ryan =
 | F3 | Memory notes (chips, summary, people & things) update in the background without blocking the next turn | Check |
 | F4 | Low on-device confidence shows a "re-check in cloud" button instead of blocking | Check |
 | F5 | Natural voice (Gemini TTS via AI Logic) is the only voice and reads every language incl. Ukrainian/Arabic | Check: API done (uk-UA audio returned), browser untested |
-| F6 | No browser-voice fallback; offline or on a TTS error, a hint says the translation isn't spoken | Check |
+| F6 | Offline only: browser's on-device voice as fallback (prefers a local voice); if none exists for the language, a hint says so | Check |
 
 ## Ryan's checklist (when back)
 1. Run the test script in `opinion-on-this-plan.md` / the chat (EN ↔ ES, then Ukrainian).

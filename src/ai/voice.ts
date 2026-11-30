@@ -3,9 +3,10 @@ import { ai, aiProvider } from "./model";
 import { ttsModel } from "../remoteConfig";
 
 /**
- * Speaks translations with a natural Gemini TTS voice through Firebase AI Logic.
- * There is no robotic browser-voice fallback: without a connection, the
- * translation is shown but not spoken.
+ * Speaks translations. Hybrid, like the translation itself:
+ * - Online: a natural Gemini TTS voice through Firebase AI Logic (cloud).
+ * - Offline: the browser's built-in voice (on-device), so the conversation
+ *   still has sound. Only used when there's no connection.
  */
 
 const SAMPLE_RATE = 24000;

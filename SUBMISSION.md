@@ -43,7 +43,7 @@ knowing who "she" is and what "it" was.
   (Agent Platform Gemini API or Gemini Developer API), the on-device language list, the
   confidence threshold and the voices. Publishing a change in the console updates the
   running app within seconds, no reload or redeploy.
-- **Gemini TTS** through AI Logic (`gemini-3.1-flash-tts-preview`), streamed PCM audio, as the app's only voice (no robotic fallback). Translation stays on-device; only the translated text goes to the cloud for speech.
+- **Gemini TTS** through AI Logic (`gemini-3.1-flash-tts-preview`), streamed PCM audio, for a natural voice online; offline it falls back to the browser's on-device voice, so speech is hybrid too. Only the translated text goes to the cloud for speech.
 - **Speed:** each turn is a short, streamed translation-only call; the memory notes run in the background so the next speaker never waits.
 - **Hosting** serves the live demo.
 
