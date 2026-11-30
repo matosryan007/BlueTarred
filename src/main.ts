@@ -247,7 +247,8 @@ async function handleTurn(s: Side, text: string) {
 }
 
 async function speakTo(listener: Side, text: string, lang: string) {
-  const spoken = await voice.say(text, langByCode(lang).speech, ttsVoice(listener));
+  const l = langByCode(lang);
+  const spoken = await voice.say(text, l.speech, ttsVoice(listener, lang), l.name);
   if (!spoken) {
     q<HTMLElement>(listener, ".live").textContent = !navigator.onLine
       ? `Offline: this device has no ${langByCode(lang).name} voice, so the translation is shown but not spoken.`

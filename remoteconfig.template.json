@@ -42,6 +42,13 @@
       "description": "Natural voice used when translations are read to the right speaker.",
       "valueType": "STRING"
     },
+    "tts_voice_by_language": {
+      "defaultValue": {
+        "value": "{\"hu\":\"Charon\"}"
+      },
+      "description": "Per-language Gemini TTS voice overrides (language code to voice name). Wins over tts_voice_a/b.",
+      "valueType": "JSON"
+    },
     "ai_provider": {
       "defaultValue": {
         "value": "agent_platform"

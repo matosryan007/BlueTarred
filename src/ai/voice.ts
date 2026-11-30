@@ -61,13 +61,18 @@ export class Voice {
   quotaHit = false;
 
   /** Speaks text in the given language; returns false if it couldn't. */
-  async say(text: string, speechLang: string, voiceName: string): Promise<boolean> {
+  async say(
+    text: string,
+    speechLang: string,
+    voiceName: string,
+    languageName: string,
+  ): Promise<boolean> {
     if (!text) return false;
     this.stop();
     this.quotaHit = false;
     if (!navigator.onLine) return this.sayOnDevice(text, speechLang);
     try {
-      await this.sayNatural(text, speechLang, voiceName);
+      await this.sayNatural(text, speechLang, voiceName, languageName);
       return true;
     } catch (err) {
       console.warn("Natural voice failed", err);
@@ -98,13 +103,17 @@ export class Voice {
     return true;
   }
 
-  private async sayNatural(text: string, lang: string, voiceName: string) {
+  private async sayNatural(text: string, lang: string, voiceName: string, languageName: string) {
     this.unlock();
     const ctx = this.ctx!;
     const gen = this.generation;
     this.nextStart = ctx.currentTime;
+    // Naming the language makes the model use native pronunciation and
+    // intonation instead of reading it with an English accent.
     const result = await ttsFor(voiceName, lang).generateContentStream(
-      `Say this naturally, in a warm, calm conversational tone: ${text}`,
+      `Read this ${languageName} text aloud as a native ${languageName} speaker, ` +
+        `with natural ${languageName} pronunciation and intonation, ` +
+        `in a warm, calm conversational tone: ${text}`,
     );
     let gotAudio = false;
     for await (const chunk of result.stream) {

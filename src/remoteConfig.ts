@@ -16,6 +16,9 @@ export const RC_DEFAULTS = {
   tts_model: "gemini-3.1-flash-tts-preview",
   tts_voice_a: "Kore",
   tts_voice_b: "Puck",
+  // Per-language voice overrides (JSON: language code -> Gemini TTS voice).
+  // These win over the side's voice; e.g. a deep male voice for Hungarian.
+  tts_voice_by_language: '{"hu":"Charon"}',
   // Firebase AI Logic provider for cloud calls: "agent_platform" (Vertex AI
   // Gemini API, billed through the Blaze plan) or "gemini_developer"
   // (Gemini Developer API, free tier or AI Studio prepaid credits).
@@ -83,6 +86,19 @@ export const confidenceThreshold = () => {
 
 export const ttsModel = () => getValue(rc, "tts_model").asString();
 
-/** Gemini TTS prebuilt voice for each side of the screen. */
-export const ttsVoice = (side: "A" | "B") =>
+function voiceOverrides(): Record<string, string> {
+  try {
+    const v = JSON.parse(getValue(rc, "tts_voice_by_language").asString());
+    return v && typeof v === "object" ? v : {};
+  } catch {
+    return {}; // bad JSON in the console: ignore the overrides
+  }
+}
+
+/**
+ * Gemini TTS prebuilt voice for reading a translation to one side. A
+ * per-language override (tts_voice_by_language) wins over the side's voice.
+ */
+export const ttsVoice = (side: "A" | "B", lang: string) =>
+  voiceOverrides()[lang] ||
   getValue(rc, side === "A" ? "tts_voice_a" : "tts_voice_b").asString();
