@@ -18,7 +18,7 @@ Status: Done = done & verified · Check = built, needs a check by Ryan · Ryan =
 |---|---|---|
 | B1 | Split screen: one language per side, selectable | Check |
 | B2 | The whole side is the control: tap to start talking, tap again to finish; other side locked meanwhile | Check: browser done (start/stop states), real mic untested |
-| B3 | Each side has a Talk / Text switch (remembered); Text mode shows a type box and tapping the side focuses it | Done checked in browser |
+| B3 | No mode switch: tapping a side talks, and each side always has a text box at the bottom for typing | Check |
 | B4 | Live transcript while talking; Talk is disabled when the browser has no speech input | Check |
 | B5 | Translation appears on the other side, large (no original text underneath) | Check |
 | B6 | Translation is read aloud in the listener's language | Check |

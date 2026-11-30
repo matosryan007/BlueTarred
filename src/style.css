@@ -108,10 +108,10 @@ progress { accent-color: #e0a838; }
 }
 .side.waiting { opacity: 0.6; cursor: default; }
 
-/* In talk mode the whole side is the button */
-.side.mode-talk { cursor: pointer; }
-.side.mode-talk:hover:not(.waiting) { border-color: var(--accent-border); background: rgb(255 255 255 / 2%); }
-.side.mode-talk:focus-visible { outline: none; border-color: var(--accent-hi); }
+/* The whole side is the talk button */
+.side.can-talk { cursor: pointer; }
+.side.can-talk:hover:not(.waiting) { border-color: var(--accent-border); background: rgb(255 255 255 / 2%); }
+.side.can-talk:focus-visible { outline: none; border-color: var(--accent-hi); }
 .side.talking {
   border-color: var(--accent-hi);
   background: rgb(255 255 255 / 5%);
@@ -143,20 +143,6 @@ progress { accent-color: #e0a838; }
   pointer-events: none;
 }
 
-/* Talk / Text switch */
-.mode { display: inline-flex; gap: 4px; padding: 4px; border-radius: 12px; }
-.mode-opt {
-  background: transparent;
-  color: rgb(255 255 255 / 65%);
-  padding: 4px 14px;
-  border-radius: 8px;
-  font-size: 0.75rem;
-  font-weight: 500;
-  transition: background-color 0.2s, color 0.2s;
-}
-.mode-opt:hover:not(:disabled) { color: #fff; }
-.mode-opt[aria-pressed="true"] { background: rgb(255 255 255 / 20%); color: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / 20%); }
-.mode-opt:disabled { opacity: 0.4; }
 
 /* ---------- Conversation ---------- */
 .feed { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 0 4px; }
@@ -194,7 +180,7 @@ progress { accent-color: #e0a838; }
   padding: 12px;
   transition: color 0.3s;
 }
-.side.mode-talk:hover:not(.waiting) .prompt { color: rgb(255 255 255 / 75%); }
+.side.can-talk:hover:not(.waiting) .prompt { color: rgb(255 255 255 / 75%); }
 .side.talking .prompt { color: #fff; }
 .prompt:empty { display: none; }
 /* Before this side has any messages, the prompt sits in the middle of the box. */
@@ -215,6 +201,7 @@ progress { accent-color: #e0a838; }
   border-radius: 12px;
   color: #fff;
 }
+.typebox input:disabled { opacity: 0.5; cursor: default; }
 .typebox input::placeholder { color: rgb(255 255 255 / 45%); }
 .typebox input:focus { background: rgb(255 255 255 / 9%); box-shadow: 0 0 25px var(--accent-glow), inset 0 1px 1px rgb(255 255 255 / 15%); }
 

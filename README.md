@@ -3,8 +3,8 @@
 Built for **#BuildHybridAI 2026** with **Firebase AI Logic hybrid inference**.
 
 Two people who don't share a language sit across one laptop. Each has their own
-half of the screen with a **Talk / Text** switch. In Talk mode the whole half is the
-button: tap it, speak, tap again. In Text mode, tap it and type.
+half of the screen. The whole half is the talk button: tap it, speak, tap again.
+Or type in the box at the bottom instead.
 The translation appears on the other half and is read aloud.
 
 - **On-device first.** Turns are translated by **Gemini Nano in Chrome** when both

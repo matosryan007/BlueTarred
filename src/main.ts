@@ -25,19 +25,12 @@ import { Voice } from "./ai/voice";
 import { canListen, Listener } from "./speech";
 
 type Side = "A" | "B";
-type InputMode = "talk" | "text";
 const other = (s: Side): Side => (s === "A" ? "B" : "A");
-
-function savedMode(s: Side): InputMode {
-  if (!canListen) return "text";
-  return localStorage.getItem(`inputMode${s}`) === "text" ? "text" : "talk";
-}
 
 const state = {
   lang: { A: "", B: "" } as Record<Side, string>, // "" = "Select language"
   active: null as Side | null, // who is talking right now
   busy: false, // a turn is being translated
-  mode: { A: savedMode("A"), B: savedMode("B") } as Record<Side, InputMode>,
   memory: emptyMemory() as Memory,
   device: "unsupported" as DeviceStatus,
 };
@@ -92,20 +85,12 @@ for (const s of ["A", "B"] as Side[]) {
     warmCurrentPair();
   });
 
-  // Talk / Text switch
-  for (const opt of sideEl(s).querySelectorAll<HTMLButtonElement>(".mode-opt")) {
-    if (opt.dataset.mode === "talk" && !canListen) {
-      opt.disabled = true;
-      opt.title = "Speech input isn't available in this browser";
-    }
-    opt.addEventListener("click", () => setMode(s, opt.dataset.mode as InputMode));
-  }
-
-  // The whole side is the control: tap to talk / tap when done, or focus the text box.
+  // The whole side is the talk button (tap to talk / tap when done);
+  // the text box at the bottom is always there for typing instead.
   const side = sideEl(s);
   side.addEventListener("click", (e) => {
     const target = e.target as HTMLElement;
-    if (target.closest("select, button, input, form, a, .mode")) return;
+    if (target.closest("select, button, input, form, a")) return;
     if (getSelection()?.toString()) return; // user is selecting text
     activateSide(s);
   });
@@ -126,14 +111,6 @@ for (const s of ["A", "B"] as Side[]) {
   });
 }
 
-function setMode(s: Side, mode: InputMode) {
-  if (state.active === s) return; // finish talking first
-  state.mode[s] = mode;
-  localStorage.setItem(`inputMode${s}`, mode);
-  render();
-  if (mode === "text") q<HTMLInputElement>(s, ".typebox input").focus();
-}
-
 /** Both sides have picked a language (the menus start on "Select language"). */
 const langsChosen = () => Boolean(state.lang.A && state.lang.B);
 
@@ -142,8 +119,8 @@ function activateSide(s: Side) {
     q<HTMLSelectElement>(s, ".lang").focus();
     return;
   }
-  if (state.mode[s] === "text") {
-    q<HTMLInputElement>(s, ".typebox input").focus();
+  if (!canListen) {
+    q<HTMLInputElement>(s, ".typebox input").focus(); // no speech input: type instead
   } else {
     void onTalk(s);
   }
@@ -420,29 +397,22 @@ function render() {
   for (const s of ["A", "B"] as Side[]) {
     const talking = state.active === s;
     const blocked = state.busy || (state.active !== null && !talking) || !langsChosen();
-    const mode = state.mode[s];
     const side = sideEl(s);
     side.classList.toggle("talking", talking);
     side.classList.toggle("waiting", blocked);
-    side.classList.toggle("mode-talk", mode === "talk");
-    side.classList.toggle("mode-text", mode === "text");
-    // In talk mode the whole side acts as one big button.
-    side.tabIndex = mode === "talk" && !blocked ? 0 : -1;
-    side.setAttribute("role", mode === "talk" ? "button" : "region");
+    side.classList.toggle("can-talk", canListen);
+    // The whole side acts as one big talk button.
+    side.tabIndex = canListen && !blocked ? 0 : -1;
+    side.setAttribute("role", canListen ? "button" : "region");
 
-    for (const opt of side.querySelectorAll<HTMLButtonElement>(".mode-opt")) {
-      opt.setAttribute("aria-pressed", String(opt.dataset.mode === mode));
-    }
-    side.querySelector<HTMLElement>(".mode")!.classList.toggle("locked", talking);
-
-    q<HTMLFormElement>(s, ".typebox").hidden = mode !== "text";
-    q<HTMLInputElement>(s, ".typebox input").disabled = blocked;
+    // Typing is off while anyone is talking or a turn is being translated.
+    q<HTMLInputElement>(s, ".typebox input").disabled = blocked || talking;
 
     q<HTMLElement>(s, ".prompt").textContent = !state.lang[s]
       ? "Select a language"
       : !langsChosen()
         ? "Waiting for the other side to pick a language…"
-        : mode === "text"
+        : !canListen
         ? `Ready · ${langByCode(state.lang[s]).name}`
         : talking
           ? "Tap when done"
