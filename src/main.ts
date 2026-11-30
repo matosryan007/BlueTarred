@@ -412,12 +412,12 @@ function render() {
       mode === "text"
         ? ""
         : talking
-          ? "⏹ Tap anywhere here when done"
+          ? "⏹ Tap when done"
           : state.busy
             ? "Translating…"
             : blocked
               ? "Waiting for the other side…"
-              : "🎙️ Tap anywhere here to talk";
+              : "🎙️ Tap to talk";
 
     q<HTMLSelectElement>(s, ".lang").disabled = state.active !== null || state.busy;
   }
