@@ -17,9 +17,9 @@ Status: ✅ done & verified · 🟡 built, needs a check by Ryan · ⬜ not star
 | # | Criterion | Status |
 |---|---|---|
 | B1 | Split screen: one language per side, selectable | 🟡 |
-| B2 | Chess-clock push-to-talk: tap to start, tap to finish; other side locked meanwhile | 🟡 |
-| B3 | Each side has a talk-time clock that runs only while that side talks | 🟡 |
-| B4 | Live transcript while talking; typing fallback per side | 🟡 |
+| B2 | The whole side is the control: tap to start talking, tap again to finish; other side locked meanwhile | 🟡 browser ✅ (start/stop states), real mic untested |
+| B3 | Each side has a Talk / Text switch (remembered); Text mode shows a type box and tapping the side focuses it | ✅ checked in browser |
+| B4 | Live transcript while talking; Talk is disabled when the browser has no speech input | 🟡 |
 | B5 | Translation appears on the other side, large, with the original underneath | 🟡 |
 | B6 | Translation is read aloud in the listener's language | 🟡 |
 | B7 | ↺ icon in the memory panel clears the conversation (see D4) | 🟡 |
@@ -42,7 +42,7 @@ Status: ✅ done & verified · 🟡 built, needs a check by Ryan · ⬜ not star
 | D1 | Remote Config: cloud model, on-device language list, confidence threshold, with in-app defaults | 🟡 |
 | D2 | Remote Config template in repo, deployable with `firebase deploy --only remoteconfig` | ✅ dry-run passed |
 | D3 | No accounts, no saving, no history (dropped by design: plug-and-play small talk) | ✅ removed |
-| D4 | ↺ clears feeds, clocks, memory and cloud consent; auto-clear after 5 min of silence; language change does NOT clear | 🟡 |
+| D4 | ↺ clears feeds, memory and cloud consent; auto-clear after 5 min of silence; language change does NOT clear | 🟡 |
 | D7 | Firestore rules fully closed (nothing is stored) | 🟡 deploy |
 
 ## E. Quality

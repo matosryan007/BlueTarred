@@ -18,16 +18,19 @@
     </header>
 
     <main class="split">
-      <section class="side" data-side="A">
+      <section class="side" data-side="A" aria-label="Left speaker">
         <div class="side-head">
           <select class="lang" aria-label="Language, left speaker"></select>
-          <span class="clock">00:00</span>
+          <div class="mode" role="group" aria-label="Input, left speaker">
+            <button type="button" class="mode-opt" data-mode="talk">🎙️ Talk</button>
+            <button type="button" class="mode-opt" data-mode="text">⌨️ Text</button>
+          </div>
         </div>
         <div class="feed" aria-live="polite"></div>
         <div class="live"></div>
-        <button class="talk">🎙️ Tap to talk</button>
-        <form class="typebox">
-          <input placeholder="…or type and press Enter" aria-label="Type a message, left speaker" />
+        <div class="prompt"></div>
+        <form class="typebox" hidden>
+          <input placeholder="Type and press Enter" aria-label="Type a message, left speaker" />
         </form>
       </section>
 
@@ -45,16 +48,19 @@
         <ul id="mem-refs"></ul>
       </aside>
 
-      <section class="side" data-side="B">
+      <section class="side" data-side="B" aria-label="Right speaker">
         <div class="side-head">
           <select class="lang" aria-label="Language, right speaker"></select>
-          <span class="clock">00:00</span>
+          <div class="mode" role="group" aria-label="Input, right speaker">
+            <button type="button" class="mode-opt" data-mode="talk">🎙️ Talk</button>
+            <button type="button" class="mode-opt" data-mode="text">⌨️ Text</button>
+          </div>
         </div>
         <div class="feed" aria-live="polite"></div>
         <div class="live"></div>
-        <button class="talk">🎙️ Tap to talk</button>
-        <form class="typebox">
-          <input placeholder="…or type and press Enter" aria-label="Type a message, right speaker" />
+        <div class="prompt"></div>
+        <form class="typebox" hidden>
+          <input placeholder="Type and press Enter" aria-label="Type a message, right speaker" />
         </form>
       </section>
     </main>

@@ -3,7 +3,8 @@
 Built for **#BuildHybridAI 2026** with **Firebase AI Logic hybrid inference**.
 
 Two people who don't share a language sit across one laptop. Each has their own
-half of the screen and a big talk button, like a chess clock: tap, speak, tap again.
+half of the screen with a **Talk / Text** switch. In Talk mode the whole half is the
+button: tap it, speak, tap again. In Text mode, tap it and type.
 The translation appears on the other half and is read aloud.
 
 - **On-device first.** Turns are translated by **Gemini Nano in Chrome** when both
@@ -61,8 +62,8 @@ Requirements: Node 20+, desktop Chrome 139+.
 3. Open http://localhost:5173. On first run with no token set, copy the App Check
    debug token from the browser console and register it in Firebase console → App
    Check → Manage debug tokens.
-4. Click **Enable on-device model**, pick a language on each side, and tap to talk
-   (or type).
+4. Click **Enable on-device model**, pick a language on each side, choose Talk or
+   Text, and tap your half of the screen.
 
 **Nothing is stored.** There are no accounts and no history: the conversation and
 its memory live only on screen and clear with ↺ or after 5 minutes of silence.

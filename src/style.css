@@ -64,13 +64,24 @@ button.ghost { background: transparent; color: var(--blue); border: 1px solid #c
 
 .side-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .lang { font: inherit; font-size: 1rem; padding: 6px 8px; border-radius: 8px; border: 1px solid #cbd2d9; }
-.clock {
-  font-variant-numeric: tabular-nums;
-  font-size: 2rem;
-  font-weight: 700;
-  color: #9aa5b1;
+/* Talk / Text switch */
+.mode { display: inline-flex; background: #eef2f7; border-radius: 999px; padding: 3px; gap: 2px; }
+.mode-opt {
+  background: transparent;
+  color: #52606d;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 0.9rem;
 }
-.side.talking .clock { color: var(--accent); }
+.mode-opt[aria-pressed="true"] { background: #fff; color: var(--accent); font-weight: 600; box-shadow: 0 1px 2px rgb(0 0 0 / 12%); }
+.mode-opt:disabled { opacity: 0.4; }
+
+/* In talk mode the whole side is the button */
+.side.mode-talk { cursor: pointer; }
+.side.mode-talk:hover:not(.waiting) { border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+.side.mode-talk:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.side.talking { background: color-mix(in srgb, var(--accent) 6%, #fff); }
+.side.waiting { cursor: default; }
 
 .feed { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
 .bubble { max-width: 90%; padding: 10px 12px; border-radius: 12px; }
@@ -90,17 +101,23 @@ button.ghost { background: transparent; color: var(--blue); border: 1px solid #c
 
 .live { min-height: 1.4em; color: var(--accent); font-style: italic; }
 
-.talk {
-  background: var(--accent);
-  font-size: 1.25rem;
-  padding: 22px;
+.prompt {
+  text-align: center;
+  font-size: 1.2rem;
+  font-weight: 600;
+  color: var(--accent);
+  padding: 18px;
+  border: 2px dashed color-mix(in srgb, var(--accent) 40%, transparent);
   border-radius: 14px;
 }
-.side.talking .talk { background: #dc2626; }
+.side.talking .prompt { color: #dc2626; border-color: #dc2626; border-style: solid; }
+.side.waiting .prompt { color: #9aa5b1; border-color: #e4e7eb; }
+.prompt:empty { display: none; }
 .typebox input {
   width: 100%;
   font: inherit;
-  padding: 8px 10px;
+  font-size: 1.1rem;
+  padding: 14px 12px;
   border-radius: 8px;
   border: 1px solid #cbd2d9;
 }

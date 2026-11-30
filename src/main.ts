@@ -23,14 +23,19 @@ import { Voice } from "./ai/voice";
 import { canListen, Listener } from "./speech";
 
 type Side = "A" | "B";
+type InputMode = "talk" | "text";
 const other = (s: Side): Side => (s === "A" ? "B" : "A");
+
+function savedMode(s: Side): InputMode {
+  if (!canListen) return "text";
+  return localStorage.getItem(`inputMode${s}`) === "text" ? "text" : "talk";
+}
 
 const state = {
   lang: { A: "en", B: "es" } as Record<Side, string>,
-  active: null as Side | null, // whose clock is running
+  active: null as Side | null, // who is talking right now
   busy: false, // a turn is being translated
-  clock: { A: 0, B: 0 } as Record<Side, number>,
-  startedAt: 0,
+  mode: { A: savedMode("A"), B: savedMode("B") } as Record<Side, InputMode>,
   memory: emptyMemory() as Memory,
   cloudConsent: false,
   device: "unsupported" as DeviceStatus,
@@ -45,7 +50,6 @@ let memoryGen = 0; // bumps on clear, so late background notes are dropped
 const listener = new Listener();
 const voice = new Voice();
 let notesChain: Promise<void> = Promise.resolve(); // background notes run one at a time
-let ticker = 0;
 
 // ---------- DOM helpers ----------
 const byId = <T extends HTMLElement>(id: string) =>
@@ -62,17 +66,33 @@ function el(tag: string, cls = "", text = "") {
   return e;
 }
 
-const fmt = (ms: number) => {
-  const s = Math.floor(ms / 1000);
-  return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
-};
-
 // ---------- Setup ----------
 for (const s of ["A", "B"] as Side[]) {
   const select = q<HTMLSelectElement>(s, ".lang");
   select.addEventListener("change", () => (state.lang[s] = select.value));
 
-  q<HTMLButtonElement>(s, ".talk").addEventListener("click", () => onTalk(s));
+  // Talk / Text switch
+  for (const opt of sideEl(s).querySelectorAll<HTMLButtonElement>(".mode-opt")) {
+    if (opt.dataset.mode === "talk" && !canListen) {
+      opt.disabled = true;
+      opt.title = "Speech input isn't available in this browser";
+    }
+    opt.addEventListener("click", () => setMode(s, opt.dataset.mode as InputMode));
+  }
+
+  // The whole side is the control: tap to talk / tap when done, or focus the text box.
+  const side = sideEl(s);
+  side.addEventListener("click", (e) => {
+    const target = e.target as HTMLElement;
+    if (target.closest("select, button, input, form, a, .mode")) return;
+    if (getSelection()?.toString()) return; // user is selecting text
+    activateSide(s);
+  });
+  side.addEventListener("keydown", (e) => {
+    if (e.target !== side || (e.key !== "Enter" && e.key !== " ")) return;
+    e.preventDefault();
+    activateSide(s);
+  });
 
   const form = q<HTMLFormElement>(s, ".typebox");
   form.addEventListener("submit", (e) => {
@@ -85,11 +105,19 @@ for (const s of ["A", "B"] as Side[]) {
   });
 }
 
-if (!canListen) {
-  for (const s of ["A", "B"] as Side[]) {
-    q<HTMLButtonElement>(s, ".talk").disabled = true;
-    q<HTMLElement>(s, ".live").textContent =
-      "Speech input isn't available in this browser. Type instead.";
+function setMode(s: Side, mode: InputMode) {
+  if (state.active === s) return; // finish talking first
+  state.mode[s] = mode;
+  localStorage.setItem(`inputMode${s}`, mode);
+  render();
+  if (mode === "text") q<HTMLInputElement>(s, ".typebox input").focus();
+}
+
+function activateSide(s: Side) {
+  if (state.mode[s] === "text") {
+    q<HTMLInputElement>(s, ".typebox input").focus();
+  } else {
+    void onTalk(s);
   }
 }
 
@@ -111,12 +139,12 @@ byId<HTMLButtonElement>("clear-memory").addEventListener("click", reset);
 byId<HTMLButtonElement>("init-device").addEventListener("click", enableDevice);
 
 
-// ---------- Chess-clock push-to-talk ----------
+// ---------- Push-to-talk: tap the side to start, tap again when done ----------
 async function onTalk(s: Side) {
   if (state.busy) return;
   if (state.active === null) return startTalking(s);
   if (state.active === s) return finishTalking(s);
-  // The other side is talking: ignore, like a chess clock.
+  // The other side is talking: ignore until they finish.
 }
 
 async function startTalking(s: Side) {
@@ -124,23 +152,21 @@ async function startTalking(s: Side) {
   voice.unlock(); // inside the click, so audio can play later
   voice.stop();
   state.active = s;
-  state.startedAt = performance.now();
   q<HTMLElement>(s, ".live").textContent = "Listening…";
   render();
-  ticker = window.setInterval(renderClocks, 250);
   try {
     await listener.start(langByCode(state.lang[s]).speech, (text) => {
       q<HTMLElement>(s, ".live").textContent = text || "Listening…";
     });
   } catch (err) {
     console.error(err);
-    stopClock(s);
+    endTalking();
     q<HTMLElement>(s, ".live").textContent = "Couldn't start the microphone.";
   }
 }
 
 async function finishTalking(s: Side) {
-  stopClock(s);
+  endTalking();
   const text = await listener.stop();
   q<HTMLElement>(s, ".live").textContent = listener.error
     ? `Speech error: ${listener.error}`
@@ -148,9 +174,7 @@ async function finishTalking(s: Side) {
   if (text) await handleTurn(s, text);
 }
 
-function stopClock(s: Side) {
-  window.clearInterval(ticker);
-  state.clock[s] += performance.now() - state.startedAt;
+function endTalking() {
   state.active = null;
   render();
 }
@@ -362,26 +386,42 @@ function renderMemory(last: Notes) {
   );
 }
 
-function renderClocks() {
-  for (const s of ["A", "B"] as Side[]) {
-    const running = state.active === s ? performance.now() - state.startedAt : 0;
-    q<HTMLElement>(s, ".clock").textContent = fmt(state.clock[s] + running);
-  }
-}
-
 function render() {
   for (const s of ["A", "B"] as Side[]) {
     const talking = state.active === s;
     const blocked = state.busy || (state.active !== null && !talking);
-    sideEl(s).classList.toggle("talking", talking);
-    sideEl(s).classList.toggle("waiting", blocked);
-    const btn = q<HTMLButtonElement>(s, ".talk");
-    btn.textContent = talking ? "⏹ Tap when done" : state.busy ? "Translating…" : "🎙️ Tap to talk";
-    btn.disabled = !canListen || blocked;
+    const mode = state.mode[s];
+    const side = sideEl(s);
+    side.classList.toggle("talking", talking);
+    side.classList.toggle("waiting", blocked);
+    side.classList.toggle("mode-talk", mode === "talk");
+    side.classList.toggle("mode-text", mode === "text");
+    // In talk mode the whole side acts as one big button.
+    side.tabIndex = mode === "talk" && !blocked ? 0 : -1;
+    side.setAttribute("role", mode === "talk" ? "button" : "region");
+
+    for (const opt of side.querySelectorAll<HTMLButtonElement>(".mode-opt")) {
+      opt.setAttribute("aria-pressed", String(opt.dataset.mode === mode));
+    }
+    side.querySelector<HTMLElement>(".mode")!.classList.toggle("locked", talking);
+
+    q<HTMLFormElement>(s, ".typebox").hidden = mode !== "text";
+    q<HTMLInputElement>(s, ".typebox input").disabled = blocked;
+
+    q<HTMLElement>(s, ".prompt").textContent =
+      mode === "text"
+        ? ""
+        : talking
+          ? "⏹ Tap anywhere here when done"
+          : state.busy
+            ? "Translating…"
+            : blocked
+              ? "Waiting for the other side…"
+              : "🎙️ Tap anywhere here to talk";
+
     q<HTMLSelectElement>(s, ".lang").disabled = state.active !== null || state.busy;
   }
   byId<HTMLElement>("consent-state").hidden = !state.cloudConsent;
-  renderClocks();
 }
 
 function reset() {
@@ -389,7 +429,6 @@ function reset() {
   window.clearTimeout(idleTimer);
   voice.stop();
   state.memory = emptyMemory();
-  state.clock = { A: 0, B: 0 };
   state.cloudConsent = false;
   for (const s of ["A", "B"] as Side[]) {
     q<HTMLElement>(s, ".feed").replaceChildren();

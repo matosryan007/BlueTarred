@@ -14,9 +14,9 @@ small words wrong: "Has **she** taken anything for **it**?" means nothing withou
 knowing who "she" is and what "it" was.
 
 ## What it does
-- **Split screen, chess-clock style.** Each person has their own half, their own
-  language and a big talk button. Tap, speak, tap again. Each side's clock shows how
-  long they've talked.
+- **Split screen, one half each.** Each person has their own half, their own
+  language and a **Talk / Text** switch. In Talk mode the whole half is the button:
+  tap it, speak, tap again. In Text mode, tap it and type.
 - **The translation appears on the other half** in large text and is read aloud.
 - **Context-aware.** The app keeps a rolling memory of the conversation (summary,
   people and things mentioned, recent turns) and sends it with every turn. Resolved
