@@ -22,14 +22,16 @@ knowing who "she" is and what "it" was.
   people and things mentioned, recent turns) and sends it with every turn. Resolved
   references appear as chips (`she → daughter`, `it → fever`) and in a live memory panel.
 - **On-device first, cloud with consent.** Every message shows ⚡ on-device or ☁️ cloud.
-- **Optional history** saved to the user's account, available offline.
+- **Natural voice (opt-in):** Gemini TTS reads translations in a natural voice, in every language.
+- **Plug and play, nothing stored.** No accounts, no history. Memory lives on screen and clears with ↺ or after 5 minutes of silence.
 
 ## How we built it with Firebase AI Logic
 - **Hybrid inference** with `getGenerativeModel(ai, { mode, inCloudParams, onDeviceParams })`.
   One model per language pair declares exactly the languages in play to Chrome.
 - **Routing:**
   - Both languages supported on-device (en, es, fr, de, ja) and Nano ready → `PREFER_ON_DEVICE`.
-  - Otherwise, or when Nano reports low confidence → a consent dialog → `ONLY_IN_CLOUD`.
+  - Otherwise → a consent dialog → `ONLY_IN_CLOUD`.
+  - Low on-device confidence → a "re-check ☁️" button on that message.
   - Declining sends nothing.
 - **Structured output on both backends:** translation, resolved references, new
   entities, updated summary and a confidence score. Chrome's `responseConstraint`
@@ -40,8 +42,8 @@ knowing who "she" is and what "it" was.
 - **App Check** (required) with limited-use tokens.
 - **Remote Config** holds the cloud model, on-device language list and confidence
   threshold, so routing changes without a redeploy.
-- **Authentication:** anonymous by default, with an upgrade to Google that keeps the data.
-- **Firestore** stores opt-in saved conversations with an offline cache and owner-only rules.
+- **Gemini TTS** through AI Logic (`gemini-3.1-flash-tts-preview`), streamed PCM audio, as an opt-in natural voice.
+- **Speed:** each turn is a short, streamed translation-only call; the memory notes run in the background so the next speaker never waits.
 - **Hosting** serves the live demo.
 
 ## Challenges
@@ -55,10 +57,9 @@ knowing who "she" is and what "it" was.
 TODO (Ryan): personal notes.
 
 ## What's next
-- Gemini TTS voices for natural speech when online.
-- An organization glossary (clinic terms, local place names) shared through Firestore.
+- An organization glossary (clinic terms, local place names) loaded through Remote Config.
 - An Android version with Gemini Nano through the same SDK.
 
 ## Built with
 firebase-ai-logic, gemini-nano, gemini, chrome-prompt-api, app-check, remote-config,
-firebase-auth, firestore, firebase-hosting, typescript, vite, web-speech-api
+gemini-tts, firebase-hosting, typescript, vite, web-speech-api

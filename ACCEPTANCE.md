@@ -22,7 +22,7 @@ Status: ✅ done & verified · 🟡 built, needs a check by Ryan · ⬜ not star
 | B4 | Live transcript while talking; typing fallback per side | 🟡 |
 | B5 | Translation appears on the other side, large, with the original underneath | 🟡 |
 | B6 | Translation is read aloud in the listener's language | 🟡 |
-| B7 | "New conversation" clears feeds, clocks, memory and cloud consent | 🟡 |
+| B7 | ↺ icon in the memory panel clears the conversation (see D4) | 🟡 |
 
 ## C. Hybrid AI
 | # | Criterion | Status |
@@ -41,18 +41,16 @@ Status: ✅ done & verified · 🟡 built, needs a check by Ryan · ⬜ not star
 |---|---|---|
 | D1 | Remote Config: cloud model, on-device language list, confidence threshold, with in-app defaults | 🟡 |
 | D2 | Remote Config template in repo, deployable with `firebase deploy --only remoteconfig` | ✅ dry-run passed |
-| D3 | Auth: anonymous sign-in on start; optional Google sign-in that keeps the same data | 🟡 |
-| D4 | Firestore: opt-in "Save conversation" stores turns under `users/{uid}/conversations` | 🟡 |
-| D5 | Firestore offline cache, so saving works without a connection and syncs later | 🟡 |
-| D6 | History view lists saved conversations | 🟡 |
-| D7 | Security rules: a user can only read/write their own conversations, with size limits | ✅ compiles (dry-run) |
+| D3 | No accounts, no saving, no history (dropped by design: plug-and-play small talk) | ✅ removed |
+| D4 | ↺ clears feeds, clocks, memory and cloud consent; auto-clear after 5 min of silence; language change does NOT clear | 🟡 |
+| D7 | Firestore rules fully closed (nothing is stored) | 🟡 deploy |
 
 ## E. Quality
 | # | Criterion | Status |
 |---|---|---|
 | E1 | `npm run build` passes (type-check + bundle) | ✅ |
 | E2 | No secrets committed (`.env.local` ignored) | ✅ |
-| E3 | App still works (cloud only) without Nano, Auth or Firestore available | 🟡 |
+| E3 | App still works (cloud only) without Nano | 🟡 |
 
 ## F. Speed and voice
 | # | Criterion | Status |
@@ -66,8 +64,6 @@ Status: ✅ done & verified · 🟡 built, needs a check by Ryan · ⬜ not star
 
 ## 👤 Ryan's checklist (when back)
 1. Run the test script in `opinion-on-this-plan.md` / the chat (EN ↔ ES, then Ukrainian).
-2. Firebase console → Authentication → Sign-in method → enable **Anonymous** and **Google**.
-3. Firebase console → Authentication → Settings → Authorized domains: confirm `localhost` and the hosting domain.
-4. Deploy backend config: `npx firebase-tools deploy --only firestore:rules,remoteconfig`.
-5. Deploy the app: `npm run deploy`.
-6. Push: `git push`.
+2. Deploy backend config: `npx firebase-tools deploy --only firestore:rules,remoteconfig`.
+3. Deploy the app: `npm run deploy`.
+4. Push: `git push`.

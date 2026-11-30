@@ -7,13 +7,6 @@ import {
   initRemoteConfig,
   ttsVoice,
 } from "./remoteConfig";
-import { signInWithGoogle, watchUser } from "./auth";
-import {
-  listConversations,
-  newConversationId,
-  saveConversation,
-  type SavedTurn,
-} from "./history";
 import { deviceStatus, initDevice, type DeviceStatus } from "./ai/device";
 import {
   addRecent,
@@ -41,11 +34,13 @@ const state = {
   memory: emptyMemory() as Memory,
   cloudConsent: false,
   device: "unsupported" as DeviceStatus,
-  uid: null as string | null,
-  save: false, // opt-in: store this conversation in Firestore
-  convId: newConversationId(),
-  turns: [] as SavedTurn[],
 };
+
+// No history: the conversation clears itself after this much silence
+// (a new person has probably walked up), or with the ↺ button.
+const IDLE_CLEAR_MS = 5 * 60_000;
+let idleTimer = 0;
+let memoryGen = 0; // bumps on clear, so late background notes are dropped
 
 const listener = new Listener();
 const voice = new Voice();
@@ -112,28 +107,8 @@ function fillLanguageMenus() {
   }
 }
 
-byId<HTMLButtonElement>("reset").addEventListener("click", reset);
+byId<HTMLButtonElement>("clear-memory").addEventListener("click", reset);
 byId<HTMLButtonElement>("init-device").addEventListener("click", enableDevice);
-
-// ---------- Account, saving, history ----------
-watchUser((user) => {
-  state.uid = user?.uid ?? null;
-  byId<HTMLElement>("user-label").textContent = !user
-    ? "offline guest"
-    : user.isAnonymous
-      ? "guest"
-      : (user.displayName ?? user.email ?? "signed in");
-  byId<HTMLButtonElement>("signin").hidden = !user?.isAnonymous;
-  byId<HTMLInputElement>("save-toggle").disabled = !user;
-  byId<HTMLButtonElement>("history").disabled = !user;
-});
-
-byId<HTMLButtonElement>("signin").addEventListener("click", () =>
-  signInWithGoogle().catch((err) => {
-    console.error(err);
-    alertInline(`Google sign-in failed: ${(err as Error).message}`);
-  }),
-);
 
 const voiceToggle = byId<HTMLInputElement>("voice-toggle");
 voiceToggle.checked = localStorage.getItem("naturalVoice") === "1";
@@ -144,66 +119,6 @@ voiceToggle.addEventListener("change", () => {
   localStorage.setItem("naturalVoice", voice.natural ? "1" : "0");
 });
 
-byId<HTMLInputElement>("save-toggle").addEventListener("change", (e) => {
-  state.save = (e.target as HTMLInputElement).checked;
-  persist();
-});
-
-byId<HTMLButtonElement>("history").addEventListener("click", openHistory);
-
-function persist() {
-  if (!state.save || !state.uid || state.turns.length === 0) return;
-  void saveConversation(state.uid, {
-    id: state.convId,
-    langA: state.lang.A,
-    langB: state.lang.B,
-    summary: state.memory.summary,
-    entities: state.memory.entities,
-    turns: state.turns,
-  });
-}
-
-async function openHistory() {
-  const dialog = byId<HTMLDialogElement>("history-dialog");
-  const list = byId<HTMLElement>("history-list");
-  list.replaceChildren(el("p", "muted", "Loading…"));
-  dialog.showModal();
-  if (!state.uid) return;
-  try {
-    const convs = await listConversations(state.uid);
-    if (convs.length === 0) {
-      list.replaceChildren(el("p", "muted", "Nothing saved yet. Turn on 💾 Save during a conversation."));
-      return;
-    }
-    list.replaceChildren(
-      ...convs.map((c) => {
-        const d = el("details", "conv");
-        const sum = el("summary");
-        sum.append(
-          el("b", "", `${langByCode(c.langA).name} ↔ ${langByCode(c.langB).name}`),
-          ` · ${c.turns.length} turns `,
-          el("span", "when", c.updatedAt ? c.updatedAt.toDate().toLocaleString() : "saving…"),
-        );
-        const ol = el("ol");
-        for (const t of c.turns) {
-          const li = el("li");
-          li.append(el("div", "", t.text), el("div", "muted", `→ ${t.translation} ${t.via === "on_device" ? "⚡" : t.via === "in_cloud" ? "☁️" : ""}`));
-          ol.append(li);
-        }
-        d.append(sum, el("p", "muted", c.summary || ""), ol);
-        return d;
-      }),
-    );
-  } catch (err) {
-    console.error(err);
-    list.replaceChildren(el("p", "muted", `Couldn't load history: ${(err as Error).message}`));
-  }
-}
-
-function alertInline(msg: string) {
-  byId<HTMLElement>("user-label").textContent = msg;
-}
-
 // ---------- Chess-clock push-to-talk ----------
 async function onTalk(s: Side) {
   if (state.busy) return;
@@ -213,6 +128,7 @@ async function onTalk(s: Side) {
 }
 
 async function startTalking(s: Side) {
+  window.clearTimeout(idleTimer);
   voice.unlock(); // inside the click, so audio can play later
   voice.stop();
   state.active = s;
@@ -265,7 +181,6 @@ async function handleTurn(s: Side, text: string) {
     const mode = await chooseMode(from, to);
     if (!mode) {
       fillBubble(bubble, "Not translated (cloud not allowed).", text, null);
-      recordTurn(s, from, to, text, "", "none", 0);
       return;
     }
 
@@ -275,17 +190,18 @@ async function handleTurn(s: Side, text: string) {
     );
     state.memory = addRecent(state.memory, from, text);
     fillBubble(bubble, t.translation, text, t);
-    const turnIndex = recordTurn(s, from, to, text, t.translation, t.via, t.ms);
     void speakTo(other(s), t.translation, to);
 
     // Background step: memory notes + confidence. Doesn't block the next turn.
-    queueNotes(s, text, t, from, to, mode, bubble, turnIndex);
+    queueNotes(s, text, t, from, to, mode, bubble);
   } catch (err) {
     console.error(err);
     fillBubble(bubble, `Error: ${(err as Error).message}`, text, null);
   } finally {
     state.busy = false;
     render();
+    window.clearTimeout(idleTimer);
+    idleTimer = window.setTimeout(reset, IDLE_CLEAR_MS);
   }
 }
 
@@ -305,17 +221,18 @@ function queueNotes(
   to: string,
   mode: Mode,
   bubble: HTMLElement,
-  turnIndex: number,
 ) {
+  const gen = memoryGen;
   notesChain = notesChain.then(async () => {
     try {
+      if (gen !== memoryGen) return;
       const notes = await takeNotes(text, t.translation, from, to, state.memory, mode);
+      if (gen !== memoryGen) return; // cleared while we were working
       state.memory = applyNotes(state.memory, notes);
       renderMemory(notes);
       addChips(bubble, notes);
-      persist();
       if (t.via === "on_device" && notes.confidence < confidenceThreshold()) {
-        offerRecheck(s, text, from, to, notes.confidence, bubble, turnIndex);
+        offerRecheck(s, text, from, to, notes.confidence, bubble);
       }
     } catch (err) {
       console.warn("Memory notes failed (translation is unaffected)", err);
@@ -331,7 +248,6 @@ function offerRecheck(
   to: string,
   confidence: number,
   bubble: HTMLElement,
-  turnIndex: number,
 ) {
   const pct = Math.round(confidence * 100);
   const btn = el("button", "small ghost recheck", `Only ${pct}% sure · re-check ☁️`);
@@ -354,24 +270,8 @@ function offerRecheck(
       (soFar) => streamInto(bubble, soFar),
     );
     fillBubble(bubble, t.translation, text, t, true);
-    state.turns[turnIndex] = { ...state.turns[turnIndex], translation: t.translation, via: t.via, ms: t.ms };
-    persist();
     void speakTo(other(s), t.translation, to);
   });
-}
-
-function recordTurn(
-  side: Side,
-  from: string,
-  to: string,
-  text: string,
-  translation: string,
-  via: SavedTurn["via"],
-  ms: number,
-) {
-  state.turns.push({ side, from, to, text, translation, via, ms });
-  persist();
-  return state.turns.length - 1;
 }
 
 /** Hybrid routing: on-device when possible, cloud only with consent. */
@@ -493,12 +393,11 @@ function render() {
 
 function reset() {
   if (state.active || state.busy) return;
+  window.clearTimeout(idleTimer);
   voice.stop();
   state.memory = emptyMemory();
   state.clock = { A: 0, B: 0 };
   state.cloudConsent = false;
-  state.convId = newConversationId();
-  state.turns = [];
   for (const s of ["A", "B"] as Side[]) {
     q<HTMLElement>(s, ".feed").replaceChildren();
     q<HTMLElement>(s, ".live").textContent = "";
@@ -506,6 +405,7 @@ function reset() {
   byId<HTMLElement>("mem-summary").textContent = "Start talking…";
   byId<HTMLElement>("mem-entities").replaceChildren();
   byId<HTMLElement>("mem-refs").replaceChildren();
+  memoryGen++; // late background notes from the old conversation are dropped
   render();
 }
 
