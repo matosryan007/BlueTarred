@@ -15,6 +15,10 @@
       <button id="init-device" class="small">Enable on-device model</button>
       <span class="spacer"></span>
       <span id="live-config" class="pill live" hidden></span>
+      <span class="history">
+        Conversation history
+        <button id="clear-memory" class="icon" title="Clear the conversation history" aria-label="Clear the conversation history">↺</button>
+      </span>
     </header>
 
     <main class="split">
@@ -34,19 +38,6 @@
         </form>
       </section>
 
-      <aside class="memory">
-        <div class="mem-head">
-          <h2>Conversation memory</h2>
-          <button id="clear-memory" class="icon" title="Clear the conversation" aria-label="Clear the conversation">↺</button>
-        </div>
-        <p class="hint-small">Kept on this screen only, never saved. Clears after 5 minutes of silence.</p>
-        <h3>Summary</h3>
-        <p id="mem-summary" class="muted">Start talking…</p>
-        <h3>People &amp; things</h3>
-        <ul id="mem-entities"></ul>
-        <h3>Last resolved</h3>
-        <ul id="mem-refs"></ul>
-      </aside>
 
       <section class="side" data-side="B" aria-label="Right speaker">
         <div class="side-head">

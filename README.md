@@ -15,7 +15,7 @@ The translation appears on the other half and is read aloud.
 - **Translates the conversation, not single sentences.** A rolling memory (summary,
   people and things mentioned, last 3 turns) goes into each prompt, so "Has *she*
   taken anything for *it*?" comes out right. Resolved references show as chips
-  (`she → daughter`) and in the memory panel.
+  (`she → daughter`) on the message. ↺ next to **Conversation history** in the top bar clears it.
 
 **Audience:** clinic and community-center front desks serving immigrants and refugees,
 where conversations are sensitive, Wi-Fi is unreliable, and a wrong "it" matters.

@@ -20,7 +20,7 @@ knowing who "she" is and what "it" was.
 - **The translation appears on the other half** in large text and is read aloud.
 - **Context-aware.** The app keeps a rolling memory of the conversation (summary,
   people and things mentioned, recent turns) and sends it with every turn. Resolved
-  references appear as chips (`she → daughter`, `it → fever`) and in a live memory panel.
+  references appear as chips (`she → daughter`, `it → fever`) on the message.
 - **On-device first, cloud when needed, no interruptions.** Every message shows ⚡ on-device or ☁️ cloud.
 - **Natural voice:** Gemini TTS reads every translation aloud in a natural, human-sounding voice, in every language (including Ukrainian and Arabic).
 - **Plug and play, nothing stored.** No accounts, no history. Memory lives on screen and clears with ↺ or after 5 minutes of silence.

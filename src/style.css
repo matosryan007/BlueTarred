@@ -43,7 +43,7 @@ button.ghost { background: transparent; color: var(--blue); border: 1px solid #c
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 1fr 260px 1fr;
+  grid-template-columns: 1fr 1fr;
   gap: 12px;
   padding: 12px;
 }
@@ -128,28 +128,16 @@ button.ghost { background: transparent; color: var(--blue); border: 1px solid #c
   border: 1px solid #cbd2d9;
 }
 
-/* Memory panel */
-.memory {
-  background: #fff;
-  border-radius: 16px;
-  padding: 14px;
-  overflow-y: auto;
-  font-size: 0.875rem;
-}
-.memory h2 { font-size: 1rem; margin: 0; }
-.memory h3 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: #7b8794; margin: 14px 0 4px; }
-.memory ul { margin: 0; padding-left: 18px; }
-.memory li { margin: 2px 0; }
-.muted, .hint-small { color: #7b8794; }
-.hint-small { font-size: 0.75rem; margin: 4px 0 0; }
+.muted { color: #7b8794; }
+
+/* Conversation history (top bar) */
+.history { display: flex; align-items: center; gap: 8px; font-size: 0.875rem; font-weight: 600; color: #52606d; }
 
 /* Top-bar toggle */
 .save { font-size: 0.875rem; display: flex; align-items: center; gap: 4px; cursor: pointer; }
-.mem-head { display: flex; justify-content: space-between; align-items: center; }
 button.icon { padding: 2px 10px; font-size: 1.2rem; background: transparent; color: var(--blue); border: 1px solid #c7d2fe; }
 
-/* Narrow screens: stack the sides, memory below */
+/* Narrow screens: stack the sides */
 @media (max-width: 900px) {
-  .split { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr auto; }
-  .memory { order: 3; max-height: 30vh; }
+  .split { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
 }

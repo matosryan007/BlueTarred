@@ -22,7 +22,7 @@ Status: ✅ done & verified · 🟡 built, needs a check by Ryan · ⬜ not star
 | B4 | Live transcript while talking; Talk is disabled when the browser has no speech input | 🟡 |
 | B5 | Translation appears on the other side, large (no original text underneath) | 🟡 |
 | B6 | Translation is read aloud in the listener's language | 🟡 |
-| B7 | ↺ icon in the memory panel clears the conversation (see D4) | 🟡 |
+| B7 | ↺ next to "Conversation history" in the top bar clears the conversation (see D4); no middle panel | 🟡 |
 
 ## C. Hybrid AI
 | # | Criterion | Status |
@@ -32,7 +32,7 @@ Status: ✅ done & verified · 🟡 built, needs a check by Ryan · ⬜ not star
 | C3 | On-device confidence below threshold → offer cloud re-check, badge says "re-checked" | 🟡 |
 | C4 | (Removed) No cloud consent prompt, for fluency; the badge provides transparency | ✅ |
 | C5 | Structured JSON output on both backends (translation, references, entities, summary, confidence) | 🟡 |
-| C6 | Context memory (summary + entities + last 3 turns) inside each prompt; memory panel shows it | 🟡 |
+| C6 | Context memory (summary + entities + last 3 turns) inside each prompt (not shown on screen; chips on messages show resolved references) | 🟡 |
 | C7 | "She/it" style references shown as chips, e.g. `she → daughter` | 🟡 |
 | C8 | Works with Wi-Fi off once Nano is downloaded (typing input at minimum) | 👤 test |
 

@@ -276,7 +276,6 @@ async function runNotes() {
     const notes = await takeNotes(batch.map((n) => n.turn), state.memory, mode, ctrl.signal);
     if (last.gen !== memoryGen) return; // cleared while we were working
     state.memory = applyNotes(state.memory, notes);
-    renderMemory(notes);
     addChips(last.bubble, notes);
     if (last.t.via === "on_device" && notes.confidence < confidenceThreshold()) {
       offerRecheck(last.s, last.turn.text, last.turn.from, last.turn.to, notes.confidence, last.bubble);
@@ -386,25 +385,6 @@ function addChips(b: HTMLElement, n: Notes) {
   }
 }
 
-function renderMemory(last: Notes) {
-  byId<HTMLElement>("mem-summary").textContent =
-    state.memory.summary || "Start talking…";
-  const ents = byId<HTMLElement>("mem-entities");
-  ents.replaceChildren(
-    ...state.memory.entities.map((e) => {
-      const li = el("li");
-      li.append(el("b", "", e.name), ` (${e.type}) ${e.note}`);
-      return li;
-    }),
-  );
-  const refs = byId<HTMLElement>("mem-refs");
-  refs.replaceChildren(
-    ...(last.resolvedReferences.length
-      ? last.resolvedReferences.map((r) => el("li", "", `“${r.phrase}” → ${r.refersTo}`))
-      : [el("li", "muted", "nothing to resolve")]),
-  );
-}
-
 function render() {
   for (const s of ["A", "B"] as Side[]) {
     const talking = state.active === s;
@@ -451,9 +431,6 @@ function reset() {
     q<HTMLElement>(s, ".feed").replaceChildren();
     q<HTMLElement>(s, ".live").textContent = "";
   }
-  byId<HTMLElement>("mem-summary").textContent = "Start talking…";
-  byId<HTMLElement>("mem-entities").replaceChildren();
-  byId<HTMLElement>("mem-refs").replaceChildren();
   memoryGen++; // late background notes from the old conversation are dropped
   pendingNotes = [];
   pauseNotes();
