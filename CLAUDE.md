@@ -1,4 +1,4 @@
-# BlueTarred: instructions for Claude
+# Hybridge: instructions for Claude
 
 ## Commits: one commit per section of changes
 - When a request involves several separate changes (for example: voice, UI, docs,

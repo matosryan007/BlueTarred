@@ -1,4 +1,4 @@
-# BlueTarred: context-aware hybrid live translator
+# Hybridge: context-aware hybrid live translator
 
 Built for **#BuildHybridAI 2026** with **Firebase AI Logic hybrid inference**.
 

@@ -1,7 +1,7 @@
 # Devpost submission draft
 
 ## Project name
-BlueTarred: a context-aware hybrid live translator
+Hybridge: a context-aware hybrid live translator
 
 ## Tagline
 Two people, one laptop, two languages. Translated on-device by Gemini Nano, with the cloud only when you say so.

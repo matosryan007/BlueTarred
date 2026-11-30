@@ -1,4 +1,4 @@
-# BlueTarred: acceptance criteria
+# Hybridge: acceptance criteria
 
 Status: ✅ done & verified · 🟡 built, needs a check by Ryan · ⬜ not started · 👤 Ryan only
 

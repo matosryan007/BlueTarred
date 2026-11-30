@@ -1,4 +1,4 @@
-# BlueTarred: Context-Aware Hybrid Live Translator
+# Hybridge: Context-Aware Hybrid Live Translator
 
 **#BuildHybridAI 2026 · Platform: Web (desktop Chrome) · Built on Firebase AI Logic hybrid inference**
 

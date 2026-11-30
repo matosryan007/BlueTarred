@@ -1,7 +1,7 @@
 {
-  "name": "bluetarred",
+  "name": "hybridge",
   "version": "1.0.0",
-  "description": "BlueTarred: hybrid on-device + cloud AI with Firebase AI Logic",
+  "description": "Hybridge: hybrid on-device + cloud AI with Firebase AI Logic",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// BlueTarred stores nothing: conversations stay on screen only.
+// Hybridge stores nothing: conversations stay on screen only.
 // The database is fully closed.
 service cloud.firestore {
   match /databases/{database}/documents {
