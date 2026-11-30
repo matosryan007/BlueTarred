@@ -236,7 +236,7 @@ async function handleTurn(s: Side, text: string) {
   } catch (err) {
     console.error(err);
     voice.stop(); // don't keep reading a translation that failed halfway
-    fillBubble(bubble, `Error: ${(err as Error).message}`);
+    fillBubble(bubble, turnErrorText(err));
   } finally {
     state.busy = false;
     render();
@@ -319,10 +319,37 @@ async function chooseMode(from: string, to: string): Promise<Mode> {
   const pairOnDevice = onDevice.has(from) && onDevice.has(to);
   // Availability is cached once Nano is ready; re-check only until then.
   if (state.device !== "available") state.device = await deviceStatus();
-  if (pairOnDevice && state.device === "available") {
-    return InferenceMode.PREFER_ON_DEVICE;
+  const deviceReady = pairOnDevice && state.device === "available";
+
+  if (!navigator.onLine) {
+    // Offline: on-device only, never a cloud attempt that can only fail.
+    if (deviceReady) return InferenceMode.ONLY_ON_DEVICE;
+    throw new NoticeError(offlineNotice(from, to, pairOnDevice));
   }
-  return InferenceMode.ONLY_IN_CLOUD;
+  return deviceReady ? InferenceMode.PREFER_ON_DEVICE : InferenceMode.ONLY_IN_CLOUD;
+}
+
+/** An error meant for people, shown as-is instead of "Error: ...". */
+class NoticeError extends Error {}
+
+function offlineNotice(from: string, to: string, pairOnDevice: boolean) {
+  const offlineLangs = LANGS.filter((l) => deviceLanguages().has(l.code)).map((l) => l.name);
+  const list = `${offlineLangs.slice(0, -1).join(", ")} and ${offlineLangs.at(-1)}`;
+  if (pairOnDevice) {
+    return `Offline, and the on-device model isn't ready on this computer, so this can't be translated without internet.`;
+  }
+  const cloud = [from, to].filter((c) => !deviceLanguages().has(c)).map((c) => langByCode(c).name);
+  return `Offline: ${cloud.join(" and ")} needs an internet connection. Without internet, Hybridge translates ${list}.`;
+}
+
+/** Turns a failed turn into a message people understand. */
+function turnErrorText(err: unknown) {
+  if (err instanceof NoticeError) return err.message;
+  const msg = String((err as Error)?.message ?? err);
+  if (!navigator.onLine || /failed to fetch|network/i.test(msg)) {
+    return "The connection dropped, so this couldn't be translated. Please try again.";
+  }
+  return `Error: ${msg}`;
 }
 
 // ---------- Rendering ----------

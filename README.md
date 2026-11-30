@@ -36,6 +36,8 @@ where conversations are sensitive, Wi-Fi is unreliable, and a wrong "it" matters
 | Both languages on-device (en, es, fr, de, ja) and Nano ready | `PREFER_ON_DEVICE` |
 | A language not available on-device (e.g. Ukrainian, Arabic) | `ONLY_IN_CLOUD` |
 | Nano not downloaded / browser unsupported | `ONLY_IN_CLOUD` |
+| Offline, both languages on-device | `ONLY_ON_DEVICE` (never tries the cloud) |
+| Offline, a cloud language | No call; a message says which languages work offline |
 
 On-device inference is single-turn, so conversation memory is built by the app and
 included in each prompt instead of using `startChat`.
