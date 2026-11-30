@@ -21,7 +21,7 @@ knowing who "she" is and what "it" was.
 - **Context-aware.** The app keeps a rolling memory of the conversation (summary,
   people and things mentioned, recent turns) and sends it with every turn. Resolved
   references appear as chips (`she → daughter`, `it → fever`) on the message.
-- **On-device first, cloud when needed, no interruptions.** Every message shows ⚡ on-device or ☁️ cloud.
+- **On-device first, cloud when needed, no interruptions.** Every message shows an On-device or Cloud badge.
 - **Natural voice:** Gemini TTS reads every translation aloud in a natural, human-sounding voice, in every language (including Ukrainian and Arabic).
 - **Plug and play, nothing stored.** No accounts, no history. Memory lives on screen and clears with ↺ or after 5 minutes of silence.
 
@@ -31,13 +31,13 @@ knowing who "she" is and what "it" was.
 - **Routing:**
   - Both languages supported on-device (en, es, fr, de, ja) and Nano ready → `PREFER_ON_DEVICE`.
   - Otherwise → `ONLY_IN_CLOUD`, with no prompt, so the conversation keeps flowing.
-  - Low on-device confidence → a "re-check ☁️" button on that message.
+  - Low on-device confidence → a "re-check in cloud" button on that message.
 - **Structured output on both backends:** translation, resolved references, new
   entities, updated summary and a confidence score. Chrome's `responseConstraint`
   on-device, `responseSchema` in the cloud.
 - **Designed around hybrid limits.** On-device is single-turn, so memory lives in the
   prompt instead of `startChat`.
-- **`response.inferenceSource`** drives the ⚡/☁️ badge and timing.
+- **`response.inferenceSource`** drives the on-device/cloud badge and timing.
 - **App Check** (required), with cached standard tokens: limited-use tokens added ~0.6 s to every cloud call, too slow for live conversation.
 - **Remote Config with real-time updates** holds the cloud model, the AI Logic provider
   (Agent Platform Gemini API or Gemini Developer API), the on-device language list, the

@@ -141,14 +141,14 @@ function activateSide(s: Side) {
   }
 }
 
-/** Language menus mark which languages run on-device (⚡) vs cloud (☁️). */
+/** Language menus mark the languages that run in the cloud (not on-device). */
 function fillLanguageMenus() {
   const onDevice = deviceLanguages();
   for (const s of ["A", "B"] as Side[]) {
     const select = q<HTMLSelectElement>(s, ".lang");
     select.replaceChildren(
       ...LANGS.map(
-        (l) => new Option(`${l.name} ${onDevice.has(l.code) ? "⚡" : "☁️"}`, l.code),
+        (l) => new Option(onDevice.has(l.code) ? l.name : `${l.name} (cloud)`, l.code),
       ),
     );
     select.value = state.lang[s];
@@ -302,7 +302,7 @@ function offerRecheck(
   bubble: HTMLElement,
 ) {
   const pct = Math.round(confidence * 100);
-  const btn = el("button", "small ghost recheck", `Only ${pct}% sure · re-check ☁️`);
+  const btn = el("button", "small ghost recheck", `Only ${pct}% sure · re-check in cloud`);
   bubble.querySelector(".meta")?.append(btn);
   btn.addEventListener("click", async () => {
     btn.remove();
@@ -321,7 +321,7 @@ function offerRecheck(
 
 /**
  * Hybrid routing: on-device when both languages are supported and Gemini Nano
- * is ready; otherwise the cloud. No prompt: the ⚡/☁️ badge on every message
+ * is ready; otherwise the cloud. No prompt: the on-device/cloud badge on every message
  * shows where it ran.
  */
 async function chooseMode(from: string, to: string): Promise<Mode> {
@@ -367,7 +367,7 @@ function fillBubble(
   const meta = el("div", "meta");
   if (t) {
     const where =
-      t.via === "on_device" ? "⚡ on-device" : `☁️ cloud${rechecked ? " (re-checked)" : ""}`;
+      t.via === "on_device" ? "On-device" : `Cloud${rechecked ? " (re-checked)" : ""}`;
     const badge = el("span", `badge ${t.via}`, `${where} · ${secs(t.ms)}`);
     badge.title = `First words after ${secs(t.firstMs)}, done after ${secs(t.ms)}`;
     meta.append(badge);
@@ -411,12 +411,12 @@ function render() {
       mode === "text"
         ? ""
         : talking
-          ? "⏹ Tap when done"
+          ? "Tap when done"
           : state.busy
             ? "Translating…"
             : blocked
               ? "Waiting for the other side…"
-              : "🎙️ Tap to talk";
+              : "Tap to talk";
 
     q<HTMLSelectElement>(s, ".lang").disabled = state.active !== null || state.busy;
   }
@@ -478,7 +478,7 @@ function onRemoteConfigChange(keys: string[]) {
   fillLanguageMenus();
   if (keys.includes("device_languages")) warmCurrentPair();
   const pill = byId<HTMLElement>("live-config");
-  pill.textContent = `⚙️ Live update: ${keys.join(", ")}`;
+  pill.textContent = `Live update: ${keys.join(", ")}`;
   pill.hidden = false;
   window.clearTimeout(livePillTimer);
   livePillTimer = window.setTimeout(() => (pill.hidden = true), 6000);

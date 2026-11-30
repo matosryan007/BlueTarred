@@ -47,7 +47,7 @@ Secondary: travelers and volunteers in the field.
      "confidence": 0.0
    }
    ```
-4. **Route.** `response.inferenceSource` shows **⚡ on-device** or **☁️ cloud** on every
+4. **Route.** `response.inferenceSource` shows **on-device** or **cloud** on every
    message. If confidence is low or the language pair isn't supported on-device, a
    prompt asks *"Use cloud for a better translation?"*. If the users agree, the turn
    re-runs with `InferenceMode.ONLY_IN_CLOUD`.
@@ -62,14 +62,14 @@ Secondary: travelers and volunteers in the field.
 ## Hybrid routing: on-device vs cloud
 | Task | Where it runs | Why |
 |---|---|---|
-| Translate a turn (both languages in de/en/es/fr/ja) | ⚡ On-device (`PREFER_ON_DEVICE`) | Private, instant, free, offline |
-| Resolve references + extract entities | ⚡ On-device (same structured call) | Fits single-turn JSON output |
-| Refresh the conversation summary | ⚡ On-device | Short text task |
-| Low-confidence turn | ☁️ Cloud, after user consent | Higher quality reasoning |
-| Language not supported on-device | ☁️ Cloud, after user consent | Coverage |
-| Nano not downloaded / unsupported browser | ☁️ Cloud fallback (automatic, shown with a badge) | Availability |
-| Natural-voice TTS | ☁️ Cloud Gemini TTS (optional) | Audio output isn't available on-device |
-| End-of-conversation summary | ☁️ Cloud (optional) | Long, multi-part output |
+| Translate a turn (both languages in de/en/es/fr/ja) | On-device (`PREFER_ON_DEVICE`) | Private, instant, free, offline |
+| Resolve references + extract entities | On-device (same structured call) | Fits single-turn JSON output |
+| Refresh the conversation summary | On-device | Short text task |
+| Low-confidence turn | Cloud, after user consent | Higher quality reasoning |
+| Language not supported on-device | Cloud, after user consent | Coverage |
+| Nano not downloaded / unsupported browser | Cloud fallback (automatic, shown with a badge) | Availability |
+| Natural-voice TTS | Cloud Gemini TTS (optional) | Audio output isn't available on-device |
+| End-of-conversation summary | Cloud (optional) | Long, multi-part output |
 
 **Designed around hybrid limits:** on-device is single-turn text only (no chat, no
 audio, no tools). Conversation memory is therefore built by **our own rolling summary +
@@ -88,12 +88,12 @@ entity list inside each prompt**, not with `startChat`.
 ## Privacy
 - On-device first. Nothing is sent to the cloud for a turn unless the users agree on screen.
 - Conversations are not saved unless "Save conversation" is turned on.
-- The ⚡/☁️ badge on every message makes it obvious where data went.
+- The on-device/cloud badge on every message makes it obvious where data went.
 
 ## MVP features
 1. Two-sided conversation screen (left/right speaker, each with a language).
 2. Push-to-talk per side → speech-to-text → hybrid translation → spoken output.
-3. Original and translated text shown together, with the ⚡/☁️ badge and timing.
+3. Original and translated text shown together, with the on-device/cloud badge and timing.
 4. Context memory panel: the entities it knows and what "it/she/that" resolved to.
 5. Consent-based cloud escalation for low confidence or unsupported languages.
 6. Works offline once Nano is downloaded.
@@ -107,11 +107,11 @@ per-organization glossary.
    context and privacy matter.
 2. **0:20 – On-device conversation (60 s).** English ↔ Spanish.
    - A: "My daughter has had a fever since Monday." → B: "Has **she** taken anything for
-     **it**?" The memory panel shows *she = daughter, it = fever*. All ⚡.
-3. **1:20 – Offline (30 s).** Turn Wi-Fi off; the conversation keeps going, still ⚡.
+     **it**?" The memory panel shows *she = daughter, it = fever*. All on-device.
+3. **1:20 – Offline (30 s).** Turn Wi-Fi off; the conversation keeps going, still on-device.
 4. **1:50 – Hybrid escalation (40 s).** Back online, a Ukrainian- or Arabic-speaking
    visitor arrives. These languages aren't available on-device, so a consent prompt
-   appears and the turns come back ☁️, with the same context memory.
+   appears and the turns come back from the cloud, with the same context memory.
 5. **2:30 – Wrap (30 s).** Saved history (Firestore), Remote Config tweak, architecture
    slide: one SDK, on-device first, cloud when needed.
 

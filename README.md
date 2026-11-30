@@ -11,7 +11,7 @@ The translation appears on the other half and is read aloud.
   languages are supported on-device: private, instant, free, and it works offline.
 - **Cloud when needed, no interruptions.** If a language isn't available on-device or
   Nano isn't ready, the turn goes straight to **cloud Gemini**, so the conversation
-  never stops for a prompt. Every message shows a **⚡ on-device** or **☁️ cloud** badge.
+  never stops for a prompt. Every message shows a **On-device** or **Cloud** badge.
 - **Translates the conversation, not single sentences.** A rolling memory (summary,
   people and things mentioned, last 3 turns) goes into each prompt, so "Has *she*
   taken anything for *it*?" comes out right. Resolved references show as chips
@@ -33,10 +33,10 @@ where conversations are sensitive, Wi-Fi is unreliable, and a wrong "it" matters
 ### Hybrid routing
 | Situation | Mode | Badge |
 |---|---|---|
-| Both languages on-device (en, es, fr, de, ja) and Nano ready | `PREFER_ON_DEVICE` | ⚡ |
-| A language not available on-device (e.g. Ukrainian, Arabic) | `ONLY_IN_CLOUD` | ☁️ |
-| Nano not downloaded / browser unsupported | `ONLY_IN_CLOUD` | ☁️ |
-| On-device confidence below threshold | "re-check ☁️" button on the message | ☁️ re-checked |
+| Both languages on-device (en, es, fr, de, ja) and Nano ready | `PREFER_ON_DEVICE` | On-device |
+| A language not available on-device (e.g. Ukrainian, Arabic) | `ONLY_IN_CLOUD` | Cloud |
+| Nano not downloaded / browser unsupported | `ONLY_IN_CLOUD` | Cloud |
+| On-device confidence below threshold | "re-check in cloud" button on the message | Cloud (re-checked) |
 
 On-device inference is single-turn, so conversation memory is built by the app and
 included in each prompt instead of using `startChat`.
