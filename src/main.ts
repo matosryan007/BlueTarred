@@ -223,8 +223,7 @@ async function handleTurn(s: Side, text: string) {
       streamInto(bubble, soFar),
     );
     state.memory = addRecent(state.memory, from, text);
-    fillBubble(bubble, t.translation);
-    // Not shown on screen (clean conversation); logged for demos and debugging.
+    fillBubble(bubble, t.translation, t.via);
     console.info(`Translated ${from}→${to} ${t.via === "on_device" ? "on-device" : "in the cloud"} in ${t.ms} ms`);
     void speakTo(other(s), t.translation, to);
 
@@ -327,10 +326,14 @@ function streamInto(b: HTMLElement, soFar: string) {
   feed.scrollTop = feed.scrollHeight;
 }
 
-/** Just the translated text: no badges, timings or notes, so the conversation stays clean. */
-function fillBubble(b: HTMLElement, translation: string) {
+/**
+ * The translated text, plus a small faded marker of where it ran (on-device or
+ * cloud). No timings or notes, so the conversation stays clean.
+ */
+function fillBubble(b: HTMLElement, translation: string, via?: "on_device" | "in_cloud") {
   b.classList.remove("pending", "streaming");
   b.replaceChildren(el("div", "text", translation));
+  if (via) b.append(el("div", `source ${via}`, via === "on_device" ? "On-device" : "Cloud"));
   const feed = b.parentElement!;
   feed.scrollTop = feed.scrollHeight;
 }

@@ -20,7 +20,7 @@ knowing who "she" is and what "it" was.
 - **The translation appears on the other half** in large text and is read aloud.
 - **Context-aware.** The app keeps a rolling memory of the conversation (summary,
   people and things mentioned, recent turns) and sends it with every turn, so "she" and "it" come out right.
-- **On-device first, cloud when needed, no interruptions.** The screen shows only the conversation: no badges, timers or prompts.
+- **On-device first, cloud when needed, no interruptions.** The screen shows a clean conversation; each translation has a small, faded On-device or Cloud marker, with no timers or prompts.
 - **Natural voice:** Gemini TTS reads every translation aloud in a natural, human-sounding voice, in every language (including Ukrainian and Arabic).
 - **Plug and play, nothing stored.** No accounts, no history. Memory lives on screen and clears with ↺ or after 5 minutes of silence.
 
@@ -35,7 +35,7 @@ knowing who "she" is and what "it" was.
   on-device, `responseSchema` in the cloud.
 - **Designed around hybrid limits.** On-device is single-turn, so memory lives in the
   prompt instead of `startChat`.
-- **`response.inferenceSource`** records where each turn ran (logged to the console).
+- **`response.inferenceSource`** drives the small On-device / Cloud marker on each translation.
 - **App Check** (required), with cached standard tokens: limited-use tokens added ~0.6 s to every cloud call, too slow for live conversation.
 - **Remote Config with real-time updates** holds the cloud model, the AI Logic provider
   (Agent Platform Gemini API or Gemini Developer API), the on-device language list, the

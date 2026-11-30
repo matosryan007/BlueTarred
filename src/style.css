@@ -160,6 +160,18 @@ progress { accent-color: #e0a838; }
 .bubble.theirs { align-self: flex-start; border-color: var(--accent-border); box-shadow: 0 8px 32px var(--accent-glow); }
 .bubble.theirs .text { font-size: 1.25rem; color: #fff; }
 .bubble.streaming .text::after { content: "▍"; opacity: 0.5; }
+.source {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 0.6875rem;
+  letter-spacing: 0.02em;
+  color: rgb(255 255 255 / 45%);
+}
+.source::before { content: ""; width: 6px; height: 6px; border-radius: 50%; }
+.source.on_device::before { background: #6ee7b7; }
+.source.in_cloud::before { background: #93c5fd; }
 .bubble.pending { color: rgb(255 255 255 / 45%); font-style: italic; }
 
 .live { min-height: 1.4em; color: rgb(255 255 255 / 70%); font-style: italic; font-size: 0.9rem; text-align: center; }

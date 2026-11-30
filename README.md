@@ -11,8 +11,8 @@ The translation appears on the other half and is read aloud.
   languages are supported on-device: private, instant, free, and it works offline.
 - **Cloud when needed, no interruptions.** If a language isn't available on-device or
   Nano isn't ready, the turn goes straight to **cloud Gemini**, so the conversation
-  never stops for a prompt. The screen shows only the conversation; where each turn
-  ran is logged to the browser console.
+  never stops for a prompt. Each translation carries a small, faded
+  **On-device** or **Cloud** marker; no timers or extra bubbles.
 - **Translates the conversation, not single sentences.** A rolling memory (summary,
   people and things mentioned, last 3 turns) goes into each prompt, so "Has *she*
   taken anything for *it*?" comes out right. ↺ next to **Conversation history** in the top bar clears it.
@@ -24,7 +24,7 @@ where conversations are sensitive, Wi-Fi is unreliable, and a wrong "it" matters
 
 | Product | Where | What it does |
 |---|---|---|
-| **AI Logic (hybrid)** | [src/ai/translate.ts](src/ai/translate.ts) | `getGenerativeModel(ai, { mode, inCloudParams, onDeviceParams })` per language pair. `PREFER_ON_DEVICE` when the pair is supported on-device, `ONLY_IN_CLOUD` otherwise. Structured JSON output on both backends (Chrome `responseConstraint` / Gemini `responseSchema`). `response.inferenceSource` says where each turn ran (logged to the console) |
+| **AI Logic (hybrid)** | [src/ai/translate.ts](src/ai/translate.ts) | `getGenerativeModel(ai, { mode, inCloudParams, onDeviceParams })` per language pair. `PREFER_ON_DEVICE` when the pair is supported on-device, `ONLY_IN_CLOUD` otherwise. Structured JSON output on both backends (Chrome `responseConstraint` / Gemini `responseSchema`). `response.inferenceSource` drives the small On-device / Cloud marker on each translation |
 | | [src/ai/device.ts](src/ai/device.ts) | `initializeDeviceModel()` downloads Gemini Nano after a click |
 | **App Check** | [src/firebase.ts](src/firebase.ts) | reCAPTCHA in production, debug token on localhost. Standard (cached) tokens: limited-use tokens added ~0.6 s to every cloud request |
 | **Remote Config** | [src/remoteConfig.ts](src/remoteConfig.ts), [remoteconfig.template.json](remoteconfig.template.json) | Cloud model name, AI Logic provider (Agent Platform / Gemini Developer API), on-device language list, TTS model, voices and per-language voice overrides. **Real-time updates:** a change published in the console reaches the running app within seconds, with no reload |

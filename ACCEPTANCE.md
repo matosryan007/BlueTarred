@@ -27,10 +27,10 @@ Status: Done = done & verified · Check = built, needs a check by Ryan · Ryan =
 ## C. Hybrid AI
 | # | Criterion | Status |
 |---|---|---|
-| C1 | Both languages in the on-device list + Nano ready → `PREFER_ON_DEVICE` (logged to the console) | Check |
-| C2 | Unsupported language or Nano not ready → straight to `ONLY_IN_CLOUD` (no prompt), logged to the console | Check |
-| C3 | (Removed) No badges, timers, chips or re-check button: the screen shows only the conversation | Done |
-| C4 | (Removed) No cloud consent prompt, for fluency; the console log shows where each turn ran | Done |
+| C1 | Both languages in the on-device list + Nano ready → `PREFER_ON_DEVICE`, small On-device marker on the translation | Check |
+| C2 | Unsupported language or Nano not ready → straight to `ONLY_IN_CLOUD` (no prompt), small Cloud marker on the translation | Check |
+| C3 | Clean conversation: no timers, chips or re-check button; only a subtle On-device / Cloud marker | Check |
+| C4 | (Removed) No cloud consent prompt, for fluency; the On-device / Cloud marker shows where each turn ran | Done |
 | C5 | Structured JSON output on both backends (translation, references, entities, summary, confidence) | Check |
 | C6 | Context memory (summary + entities + last 3 turns) inside each prompt (not shown on screen) | Check |
 | C7 | (Removed) Reference chips; references are still resolved in the prompt | Done |
