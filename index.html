@@ -4,55 +4,79 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Hybridge · Live Translator</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
   </head>
   <body>
-    <header class="topbar">
-      <strong class="brand">Hybridge</strong>
-      <button id="init-device" class="small" hidden>Enable on-device model</button>
-      <progress id="download-progress" max="1" value="0" hidden></progress>
-      <span class="spacer"></span>
-      <span id="live-config" class="pill live" hidden></span>
-      <span class="history">
-        Conversation history
-        <button id="clear-memory" class="icon" title="Clear the conversation history" aria-label="Clear the conversation history">↺</button>
-      </span>
-    </header>
+    <!-- Each side's background is a soft mesh of its language's flag colours. -->
+    <div class="mesh-canvas" aria-hidden="true">
+      <div class="mesh-zone left" data-side="A"></div>
+      <div class="mesh-zone right" data-side="B"></div>
+      <div class="mesh-shade"></div>
+    </div>
 
-    <main class="split">
-      <section class="side" data-side="A" aria-label="Left speaker">
-        <div class="side-head">
-          <select class="lang" aria-label="Language, left speaker"></select>
-          <div class="mode" role="group" aria-label="Input, left speaker">
-            <button type="button" class="mode-opt" data-mode="talk">Talk</button>
-            <button type="button" class="mode-opt" data-mode="text">Text</button>
+    <div class="shell">
+      <header class="topbar glass">
+        <strong class="brand">Hybridge</strong>
+        <button id="init-device" class="small" hidden>Enable on-device model</button>
+        <progress id="download-progress" max="1" value="0" hidden></progress>
+        <span class="spacer"></span>
+        <span id="live-config" class="pill live" hidden></span>
+        <span class="history">
+          Conversation history
+          <button id="clear-memory" class="icon glass-control" title="Clear the conversation history" aria-label="Clear the conversation history">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
+              <path d="M21 3v5h-5" />
+            </svg>
+          </button>
+        </span>
+      </header>
+
+      <main class="split">
+        <section class="side" data-side="A" aria-label="Left speaker">
+          <div class="side-head">
+            <div class="select-wrap">
+              <select class="lang glass-control" aria-label="Language, left speaker"></select>
+              <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9" /></svg>
+            </div>
+            <div class="mode glass-control" role="group" aria-label="Input, left speaker">
+              <button type="button" class="mode-opt" data-mode="talk">Talk</button>
+              <button type="button" class="mode-opt" data-mode="text">Text</button>
+            </div>
           </div>
-        </div>
-        <div class="feed" aria-live="polite"></div>
-        <div class="live"></div>
-        <div class="prompt"></div>
-        <form class="typebox" hidden>
-          <input placeholder="Type and press Enter" aria-label="Type a message, left speaker" />
-        </form>
-      </section>
+          <div class="feed" aria-live="polite"></div>
+          <div class="live"></div>
+          <div class="prompt"></div>
+          <form class="typebox" hidden>
+            <input class="glass-control" placeholder="Type and press Enter" aria-label="Type a message, left speaker" />
+          </form>
+        </section>
 
-
-      <section class="side" data-side="B" aria-label="Right speaker">
-        <div class="side-head">
-          <select class="lang" aria-label="Language, right speaker"></select>
-          <div class="mode" role="group" aria-label="Input, right speaker">
-            <button type="button" class="mode-opt" data-mode="talk">Talk</button>
-            <button type="button" class="mode-opt" data-mode="text">Text</button>
+        <section class="side" data-side="B" aria-label="Right speaker">
+          <div class="side-head">
+            <div class="select-wrap">
+              <select class="lang glass-control" aria-label="Language, right speaker"></select>
+              <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9" /></svg>
+            </div>
+            <div class="mode glass-control" role="group" aria-label="Input, right speaker">
+              <button type="button" class="mode-opt" data-mode="talk">Talk</button>
+              <button type="button" class="mode-opt" data-mode="text">Text</button>
+            </div>
           </div>
-        </div>
-        <div class="feed" aria-live="polite"></div>
-        <div class="live"></div>
-        <div class="prompt"></div>
-        <form class="typebox" hidden>
-          <input placeholder="Type and press Enter" aria-label="Type a message, right speaker" />
-        </form>
-      </section>
-    </main>
-
+          <div class="feed" aria-live="polite"></div>
+          <div class="live"></div>
+          <div class="prompt"></div>
+          <form class="typebox" hidden>
+            <input class="glass-control" placeholder="Type and press Enter" aria-label="Type a message, right speaker" />
+          </form>
+        </section>
+      </main>
+    </div>
 
     <script type="module" src="/src/main.ts"></script>
   </body>

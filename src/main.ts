@@ -149,6 +149,26 @@ function activateSide(s: Side) {
   }
 }
 
+/** One background mesh layer per language (plus the neutral one) on each side. */
+for (const zone of document.querySelectorAll<HTMLElement>(".mesh-zone")) {
+  zone.replaceChildren(
+    ...["", ...LANGS.map((l) => l.code)].map((code) => {
+      const layer = el("div", "mesh-layer");
+      layer.dataset.lang = code;
+      return layer;
+    }),
+  );
+}
+
+/** Shows the chosen language's flag mesh and accent colours on that side. */
+function paintLanguage(s: Side) {
+  const code = state.lang[s];
+  sideEl(s).dataset.lang = code;
+  for (const layer of document.querySelectorAll<HTMLElement>(`.mesh-zone[data-side="${s}"] .mesh-layer`)) {
+    layer.classList.toggle("active", layer.dataset.lang === code);
+  }
+}
+
 /** Language menus mark the languages that run in the cloud (not on-device). */
 function fillLanguageMenus() {
   const onDevice = deviceLanguages();
@@ -423,7 +443,7 @@ function render() {
       : !langsChosen()
         ? "Waiting for the other side to pick a language…"
         : mode === "text"
-        ? ""
+        ? `Ready · ${langByCode(state.lang[s]).name}`
         : talking
           ? "Tap when done"
           : state.busy
@@ -433,6 +453,7 @@ function render() {
               : "Tap to talk";
 
     q<HTMLSelectElement>(s, ".lang").disabled = state.active !== null || state.busy;
+    paintLanguage(s);
   }
 }
 
