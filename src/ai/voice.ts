@@ -50,6 +50,17 @@ function lastSentenceEnd(text: string, from: number): number {
   return end;
 }
 
+/** The browser's voice list; Chrome fills it in shortly after page load. */
+function loadVoices(): Promise<SpeechSynthesisVoice[]> {
+  const now = speechSynthesis.getVoices();
+  if (now.length) return Promise.resolve(now);
+  return new Promise((resolve) => {
+    const done = () => resolve(speechSynthesis.getVoices());
+    speechSynthesis.addEventListener("voiceschanged", done, { once: true });
+    window.setTimeout(done, 1500);
+  });
+}
+
 export class Voice {
   private ctx: AudioContext | null = null;
   private sources: AudioBufferSourceNode[] = [];
@@ -73,7 +84,11 @@ export class Voice {
     }
     this.sources = [];
     this.nextStart = 0;
-    if ("speechSynthesis" in globalThis) speechSynthesis.cancel();
+    // Only cancel when something is playing: in Chrome, cancel() right before
+    // speak() can make the next utterance silently drop.
+    if ("speechSynthesis" in globalThis && (speechSynthesis.speaking || speechSynthesis.pending)) {
+      speechSynthesis.cancel();
+    }
   }
 
   /** True after a TTS request failed because the daily quota is used up. */
@@ -176,21 +191,40 @@ export class Voice {
     }
   }
 
-  /** Offline fallback: the browser's built-in voice for this language, if it has one. */
-  private sayOnDevice(text: string, lang: string): boolean {
+  /**
+   * Offline fallback: the system's built-in (local) voice for this language.
+   * Resolves when the sentence has been spoken; false if there is no local
+   * voice for the language or the browser couldn't speak it.
+   */
+  private async sayOnDevice(text: string, lang: string): Promise<boolean> {
     if (!("speechSynthesis" in globalThis)) return false;
-    const voices = speechSynthesis.getVoices();
     const prefix = lang.slice(0, 2).toLowerCase();
-    // Prefer an offline (local) voice; Chrome's "Google" voices need the network.
-    const voice =
-      voices.find((v) => v.localService && v.lang.toLowerCase().startsWith(prefix)) ??
-      voices.find((v) => v.lang.toLowerCase().startsWith(prefix));
-    if (!voice) return false;
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = lang;
-    u.voice = voice;
-    speechSynthesis.speak(u); // queues after any earlier sentence
-    return true;
+    // Only local voices work offline; Chrome's "Google" voices need the
+    // network and fail silently without it.
+    const voice = (await loadVoices()).find(
+      (v) => v.localService && v.lang.toLowerCase().startsWith(prefix),
+    );
+    if (!voice) {
+      console.warn(`No offline voice for ${lang} on this device`);
+      return false;
+    }
+    return new Promise<boolean>((resolve) => {
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = voice.lang;
+      u.voice = voice;
+      // Safety net: Chrome sometimes never fires "end".
+      const timer = window.setTimeout(() => resolve(true), 2000 + text.length * 150);
+      u.onend = () => {
+        window.clearTimeout(timer);
+        resolve(true);
+      };
+      u.onerror = (e) => {
+        window.clearTimeout(timer);
+        console.warn("Offline voice failed", e.error);
+        resolve(e.error === "interrupted" || e.error === "canceled"); // stopped on purpose
+      };
+      speechSynthesis.speak(u);
+    });
   }
 
   private queuePcm(base64: string, ctx: AudioContext) {
