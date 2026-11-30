@@ -2,7 +2,6 @@ import "./style.css";
 import { InferenceMode } from "firebase/ai";
 import { LANGS, langByCode } from "./config";
 import {
-  confidenceThreshold,
   deviceLanguages,
   initRemoteConfig,
   ttsVoice,
@@ -18,8 +17,6 @@ import {
   type NoteTurn,
   type Memory,
   type Mode,
-  type Notes,
-  type Translation,
 } from "./ai/translate";
 import { Voice } from "./ai/voice";
 import { canListen, Listener } from "./speech";
@@ -49,11 +46,8 @@ const voice = new Voice();
 // batched into one notes call, and a running notes call is cancelled (and
 // retried later) when someone starts a new turn.
 interface PendingNote {
-  s: Side;
   turn: NoteTurn;
-  t: Translation;
   mode: Mode;
-  bubble: HTMLElement;
   gen: number;
 }
 let pendingNotes: PendingNote[] = [];
@@ -220,7 +214,7 @@ async function handleTurn(s: Side, text: string) {
 
   try {
     if (from === to) {
-      fillBubble(bubble, text, text, null);
+      fillBubble(bubble, text);
       return;
     }
     const mode = await chooseMode(from, to);
@@ -229,14 +223,16 @@ async function handleTurn(s: Side, text: string) {
       streamInto(bubble, soFar),
     );
     state.memory = addRecent(state.memory, from, text);
-    fillBubble(bubble, t.translation, text, t);
+    fillBubble(bubble, t.translation);
+    // Not shown on screen (clean conversation); logged for demos and debugging.
+    console.info(`Translated ${from}→${to} ${t.via === "on_device" ? "on-device" : "in the cloud"} in ${t.ms} ms`);
     void speakTo(other(s), t.translation, to);
 
-    // Background step: memory notes + confidence. Doesn't block the next turn.
-    pendingNotes.push({ s, turn: { text, translation: t.translation, from, to }, t, mode, bubble, gen: memoryGen });
+    // Background step: memory notes (context for later turns). Doesn't block the next turn.
+    pendingNotes.push({ turn: { text, translation: t.translation, from, to }, mode, gen: memoryGen });
   } catch (err) {
     console.error(err);
-    fillBubble(bubble, `Error: ${(err as Error).message}`, text, null);
+    fillBubble(bubble, `Error: ${(err as Error).message}`);
   } finally {
     state.busy = false;
     render();
@@ -285,10 +281,6 @@ async function runNotes() {
     const notes = await takeNotes(batch.map((n) => n.turn), state.memory, mode, ctrl.signal);
     if (last.gen !== memoryGen) return; // cleared while we were working
     state.memory = applyNotes(state.memory, notes);
-    addChips(last.bubble, notes);
-    if (last.t.via === "on_device" && notes.confidence < confidenceThreshold()) {
-      offerRecheck(last.s, last.turn.text, last.turn.from, last.turn.to, notes.confidence, last.bubble);
-    }
   } catch (err) {
     if (ctrl.signal.aborted) {
       pendingNotes = batch.concat(pendingNotes); // a translation took priority; retry later
@@ -301,37 +293,10 @@ async function runNotes() {
   }
 }
 
-/** Low on-device confidence: a button to re-run this turn in the cloud. */
-function offerRecheck(
-  s: Side,
-  text: string,
-  from: string,
-  to: string,
-  confidence: number,
-  bubble: HTMLElement,
-) {
-  const pct = Math.round(confidence * 100);
-  const btn = el("button", "small ghost recheck", `Only ${pct}% sure · re-check in cloud`);
-  bubble.querySelector(".meta")?.append(btn);
-  btn.addEventListener("click", async () => {
-    btn.remove();
-    const t = await translateFast(
-      text,
-      from,
-      to,
-      state.memory,
-      InferenceMode.ONLY_IN_CLOUD,
-      (soFar) => streamInto(bubble, soFar),
-    );
-    fillBubble(bubble, t.translation, text, t, true);
-    void speakTo(other(s), t.translation, to);
-  });
-}
-
 /**
  * Hybrid routing: on-device when both languages are supported and Gemini Nano
- * is ready; otherwise the cloud. No prompt: the on-device/cloud badge on every message
- * shows where it ran.
+ * is ready; otherwise the cloud. No prompt, so the conversation keeps flowing;
+ * where each turn ran is logged to the console.
  */
 async function chooseMode(from: string, to: string): Promise<Mode> {
   const onDevice = deviceLanguages();
@@ -362,36 +327,12 @@ function streamInto(b: HTMLElement, soFar: string) {
   feed.scrollTop = feed.scrollHeight;
 }
 
-const secs = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
-
-function fillBubble(
-  b: HTMLElement,
-  translation: string,
-  original: string,
-  t: Translation | null,
-  rechecked = false,
-) {
+/** Just the translated text: no badges, timings or notes, so the conversation stays clean. */
+function fillBubble(b: HTMLElement, translation: string) {
   b.classList.remove("pending", "streaming");
   b.replaceChildren(el("div", "text", translation));
-  const meta = el("div", "meta");
-  if (t) {
-    const where =
-      t.via === "on_device" ? "On-device" : `Cloud${rechecked ? " (re-checked)" : ""}`;
-    const badge = el("span", `badge ${t.via}`, `${where} · ${secs(t.ms)}`);
-    badge.title = `First words after ${secs(t.firstMs)}, done after ${secs(t.ms)}`;
-    meta.append(badge);
-  }
-  b.append(meta);
   const feed = b.parentElement!;
   feed.scrollTop = feed.scrollHeight;
-}
-
-function addChips(b: HTMLElement, n: Notes) {
-  const meta = b.querySelector(".meta");
-  if (!meta) return;
-  for (const ref of n.resolvedReferences) {
-    meta.append(el("span", "chip", `${ref.phrase} → ${ref.refersTo}`));
-  }
 }
 
 function render() {

@@ -27,13 +27,13 @@ Status: Done = done & verified · Check = built, needs a check by Ryan · Ryan =
 ## C. Hybrid AI
 | # | Criterion | Status |
 |---|---|---|
-| C1 | Both languages in the on-device list + Nano ready → `PREFER_ON_DEVICE`, On-device badge | Check |
-| C2 | Unsupported language or Nano not ready → straight to `ONLY_IN_CLOUD` (no prompt), Cloud badge | Check |
-| C3 | On-device confidence below threshold → offer cloud re-check, badge says "re-checked" | Check |
-| C4 | (Removed) No cloud consent prompt, for fluency; the badge provides transparency | Done |
+| C1 | Both languages in the on-device list + Nano ready → `PREFER_ON_DEVICE` (logged to the console) | Check |
+| C2 | Unsupported language or Nano not ready → straight to `ONLY_IN_CLOUD` (no prompt), logged to the console | Check |
+| C3 | (Removed) No badges, timers, chips or re-check button: the screen shows only the conversation | Done |
+| C4 | (Removed) No cloud consent prompt, for fluency; the console log shows where each turn ran | Done |
 | C5 | Structured JSON output on both backends (translation, references, entities, summary, confidence) | Check |
-| C6 | Context memory (summary + entities + last 3 turns) inside each prompt (not shown on screen; chips on messages show resolved references) | Check |
-| C7 | "She/it" style references shown as chips, e.g. `she → daughter` | Check |
+| C6 | Context memory (summary + entities + last 3 turns) inside each prompt (not shown on screen) | Check |
+| C7 | (Removed) Reference chips; references are still resolved in the prompt | Done |
 | C8 | Works with Wi-Fi off once Nano is downloaded (typing input at minimum) | Ryan test |
 
 ## D. Firebase products
@@ -57,8 +57,8 @@ Status: Done = done & verified · Check = built, needs a check by Ryan · Ryan =
 |---|---|---|
 | F1 | Translation streams into the bubble; first words within ~1–2 s on-device (hardware-dependent) | Check |
 | F2 | Cloud translation done in ~2 s (measured server-side: 1.0–1.1 s + 0.6 s App Check) | Check: server done, browser untested |
-| F3 | Memory notes (chips, summary, people & things) update in the background without blocking the next turn | Check |
-| F4 | Low on-device confidence shows a "re-check in cloud" button instead of blocking | Check |
+| F3 | Memory notes (summary, people & things, resolved references) update in the background without blocking the next turn | Check |
+| F4 | (Removed) Cloud re-check button | Done |
 | F5 | Natural voice (Gemini TTS via AI Logic) is the only voice and reads every language incl. Ukrainian/Arabic | Check: API done (uk-UA audio returned), browser untested |
 | F6 | Offline only: browser's on-device voice as fallback (prefers a local voice); if none exists for the language, a hint says so | Check |
 
