@@ -438,13 +438,8 @@ function reset() {
 }
 
 // ---------- On-device model status ----------
-const STATUS_TEXT: Record<DeviceStatus, string> = {
-  available: "ready ⚡",
-  downloadable: "not downloaded",
-  downloading: "downloading…",
-  unavailable: "not available",
-  unsupported: "not supported (cloud only)",
-};
+// No status text in the top bar; the "Enable on-device model" button only
+// appears when Gemini Nano still needs downloading.
 
 /** Preloads Gemini Nano for the selected pair while nobody is talking. */
 function warmCurrentPair() {
@@ -458,7 +453,6 @@ function warmCurrentPair() {
 async function refreshDevice() {
   state.device = await deviceStatus();
   warmCurrentPair();
-  byId<HTMLElement>("device-status").textContent = STATUS_TEXT[state.device];
   const btn = byId<HTMLButtonElement>("init-device");
   btn.hidden = !(state.device === "downloadable" || state.device === "downloading");
 }

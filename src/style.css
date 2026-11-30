@@ -33,7 +33,6 @@ button.ghost { background: transparent; color: var(--blue); border: 1px solid #c
   box-shadow: 0 1px 3px rgb(0 0 0 / 8%);
 }
 .brand { color: var(--blue); font-size: 1.1rem; }
-.nano { font-size: 0.875rem; color: #52606d; display: flex; align-items: center; gap: 8px; }
 .spacer { flex: 1; }
 .pill.live { background: #ede9fe; color: #5b21b6; }
 .pill { font-size: 0.8rem; padding: 4px 10px; border-radius: 999px; background: #dbeafe; color: #1e40af; }
