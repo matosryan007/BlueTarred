@@ -9,9 +9,9 @@ The translation appears on the other half and is read aloud.
 
 - **On-device first.** Turns are translated by **Gemini Nano in Chrome** when both
   languages are supported on-device: private, instant, free, and it works offline.
-- **Cloud only with consent.** If a language isn't available on-device, Nano isn't
-  ready, or Nano isn't confident, the app asks before sending anything to **cloud
-  Gemini**. Every message shows a **⚡ on-device** or **☁️ cloud** badge.
+- **Cloud when needed, no interruptions.** If a language isn't available on-device or
+  Nano isn't ready, the turn goes straight to **cloud Gemini**, so the conversation
+  never stops for a prompt. Every message shows a **⚡ on-device** or **☁️ cloud** badge.
 - **Translates the conversation, not single sentences.** A rolling memory (summary,
   people and things mentioned, last 3 turns) goes into each prompt, so "Has *she*
   taken anything for *it*?" comes out right. Resolved references show as chips
@@ -24,7 +24,7 @@ where conversations are sensitive, Wi-Fi is unreliable, and a wrong "it" matters
 
 | Product | Where | What it does |
 |---|---|---|
-| **AI Logic (hybrid)** | [src/ai/translate.ts](src/ai/translate.ts) | `getGenerativeModel(ai, { mode, inCloudParams, onDeviceParams })` per language pair. `PREFER_ON_DEVICE` when the pair is supported on-device, `ONLY_IN_CLOUD` after consent. Structured JSON output on both backends (Chrome `responseConstraint` / Gemini `responseSchema`). `response.inferenceSource` drives the badge |
+| **AI Logic (hybrid)** | [src/ai/translate.ts](src/ai/translate.ts) | `getGenerativeModel(ai, { mode, inCloudParams, onDeviceParams })` per language pair. `PREFER_ON_DEVICE` when the pair is supported on-device, `ONLY_IN_CLOUD` otherwise. Structured JSON output on both backends (Chrome `responseConstraint` / Gemini `responseSchema`). `response.inferenceSource` drives the badge |
 | | [src/ai/device.ts](src/ai/device.ts) | `initializeDeviceModel()` downloads Gemini Nano after a click |
 | **App Check** | [src/firebase.ts](src/firebase.ts) | reCAPTCHA in production, debug token on localhost. Standard (cached) tokens: limited-use tokens added ~0.6 s to every cloud request |
 | **Remote Config** | [src/remoteConfig.ts](src/remoteConfig.ts), [remoteconfig.template.json](remoteconfig.template.json) | Cloud model name, AI Logic provider (Agent Platform / Gemini Developer API), on-device language list, confidence threshold, TTS model and voices. **Real-time updates:** a change published in the console reaches the running app within seconds, with no reload |
@@ -34,10 +34,9 @@ where conversations are sensitive, Wi-Fi is unreliable, and a wrong "it" matters
 | Situation | Mode | Badge |
 |---|---|---|
 | Both languages on-device (en, es, fr, de, ja) and Nano ready | `PREFER_ON_DEVICE` | ⚡ |
-| A language not available on-device (e.g. Ukrainian, Arabic) | consent → `ONLY_IN_CLOUD` | ☁️ |
-| Nano not downloaded / browser unsupported | consent → `ONLY_IN_CLOUD` | ☁️ |
-| On-device confidence below threshold | consent → cloud re-check | ☁️ re-checked |
-| Consent declined | nothing sent | — |
+| A language not available on-device (e.g. Ukrainian, Arabic) | `ONLY_IN_CLOUD` | ☁️ |
+| Nano not downloaded / browser unsupported | `ONLY_IN_CLOUD` | ☁️ |
+| On-device confidence below threshold | "re-check ☁️" button on the message | ☁️ re-checked |
 
 On-device inference is single-turn, so conversation memory is built by the app and
 included in each prompt instead of using `startChat`.
@@ -52,7 +51,7 @@ text). There is no robotic fallback voice: offline, translations are shown but n
 Requirements: Node 20+, desktop Chrome 139+.
 
 1. Enable `chrome://flags/#prompt-api-for-gemini-nano-multimodal-input` and restart
-   Chrome. Optional: without it, everything goes to the cloud (with consent).
+   Chrome. Optional: without it, everything goes to the cloud.
 2. Install and start:
    ```bash
    npm install

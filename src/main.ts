@@ -39,7 +39,6 @@ const state = {
   busy: false, // a turn is being translated
   mode: { A: savedMode("A"), B: savedMode("B") } as Record<Side, InputMode>,
   memory: emptyMemory() as Memory,
-  cloudConsent: false,
   device: "unsupported" as DeviceStatus,
 };
 
@@ -217,11 +216,6 @@ async function handleTurn(s: Side, text: string) {
       return;
     }
     const mode = await chooseMode(from, to);
-    if (!mode) {
-      fillBubble(bubble, "Not translated (cloud not allowed).", text, null);
-      return;
-    }
-
     // Fast step: stream the translation straight into the bubble.
     const t = await translateFast(text, from, to, state.memory, mode, (soFar) =>
       streamInto(bubble, soFar),
@@ -312,13 +306,6 @@ function offerRecheck(
   const btn = el("button", "small ghost recheck", `Only ${pct}% sure · re-check ☁️`);
   bubble.querySelector(".meta")?.append(btn);
   btn.addEventListener("click", async () => {
-    if (
-      !(await askConsent(
-        `The on-device model is only ${pct}% sure of this translation. Re-check it with the cloud model?`,
-      ))
-    ) {
-      return;
-    }
     btn.remove();
     const t = await translateFast(
       text,
@@ -333,8 +320,12 @@ function offerRecheck(
   });
 }
 
-/** Hybrid routing: on-device when possible, cloud only with consent. */
-async function chooseMode(from: string, to: string): Promise<Mode | null> {
+/**
+ * Hybrid routing: on-device when both languages are supported and Gemini Nano
+ * is ready; otherwise the cloud. No prompt: the ⚡/☁️ badge on every message
+ * shows where it ran.
+ */
+async function chooseMode(from: string, to: string): Promise<Mode> {
   const onDevice = deviceLanguages();
   const pairOnDevice = onDevice.has(from) && onDevice.has(to);
   // Availability is cached once Nano is ready; re-check only until then.
@@ -342,21 +333,7 @@ async function chooseMode(from: string, to: string): Promise<Mode | null> {
   if (pairOnDevice && state.device === "available") {
     return InferenceMode.PREFER_ON_DEVICE;
   }
-  const reason = !pairOnDevice
-    ? `${[from, to].filter((c) => !onDevice.has(c)).map((c) => langByCode(c).name).join(" and ")} isn't available on-device yet.`
-    : "The on-device model isn't ready on this device.";
-  return (await askConsent(reason)) ? InferenceMode.ONLY_IN_CLOUD : null;
-}
-
-async function askConsent(reason: string): Promise<boolean> {
-  if (state.cloudConsent) return true;
-  const dialog = byId<HTMLDialogElement>("consent");
-  byId<HTMLElement>("consent-reason").textContent = reason;
-  dialog.showModal();
-  await new Promise((r) => dialog.addEventListener("close", r, { once: true }));
-  state.cloudConsent = dialog.returnValue === "yes";
-  render();
-  return state.cloudConsent;
+  return InferenceMode.ONLY_IN_CLOUD;
 }
 
 // ---------- Rendering ----------
@@ -463,7 +440,6 @@ function render() {
 
     q<HTMLSelectElement>(s, ".lang").disabled = state.active !== null || state.busy;
   }
-  byId<HTMLElement>("consent-state").hidden = !state.cloudConsent;
 }
 
 function reset() {
@@ -471,7 +447,6 @@ function reset() {
   window.clearTimeout(idleTimer);
   voice.stop();
   state.memory = emptyMemory();
-  state.cloudConsent = false;
   for (const s of ["A", "B"] as Side[]) {
     q<HTMLElement>(s, ".feed").replaceChildren();
     q<HTMLElement>(s, ".live").textContent = "";

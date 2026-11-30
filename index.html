@@ -15,7 +15,6 @@
       <button id="init-device" class="small">Enable on-device model</button>
       <span class="spacer"></span>
       <span id="live-config" class="pill live" hidden></span>
-      <span id="consent-state" class="pill" hidden>☁️ cloud allowed</span>
     </header>
 
     <main class="split">
@@ -66,20 +65,6 @@
       </section>
     </main>
 
-    <dialog id="consent">
-      <form method="dialog">
-        <h2>Use the cloud?</h2>
-        <p id="consent-reason"></p>
-        <p class="muted">
-          This message would be sent to Gemini in the cloud through Firebase.
-          Nothing leaves this device without your OK.
-        </p>
-        <div class="actions">
-          <button value="no" class="ghost">Not now</button>
-          <button value="yes">Allow for this conversation</button>
-        </div>
-      </form>
-    </dialog>
 
     <script type="module" src="/src/main.ts"></script>
   </body>

@@ -21,7 +21,7 @@ knowing who "she" is and what "it" was.
 - **Context-aware.** The app keeps a rolling memory of the conversation (summary,
   people and things mentioned, recent turns) and sends it with every turn. Resolved
   references appear as chips (`she → daughter`, `it → fever`) and in a live memory panel.
-- **On-device first, cloud with consent.** Every message shows ⚡ on-device or ☁️ cloud.
+- **On-device first, cloud when needed, no interruptions.** Every message shows ⚡ on-device or ☁️ cloud.
 - **Natural voice:** Gemini TTS reads every translation aloud in a natural, human-sounding voice, in every language (including Ukrainian and Arabic).
 - **Plug and play, nothing stored.** No accounts, no history. Memory lives on screen and clears with ↺ or after 5 minutes of silence.
 
@@ -30,9 +30,8 @@ knowing who "she" is and what "it" was.
   One model per language pair declares exactly the languages in play to Chrome.
 - **Routing:**
   - Both languages supported on-device (en, es, fr, de, ja) and Nano ready → `PREFER_ON_DEVICE`.
-  - Otherwise → a consent dialog → `ONLY_IN_CLOUD`.
+  - Otherwise → `ONLY_IN_CLOUD`, with no prompt, so the conversation keeps flowing.
   - Low on-device confidence → a "re-check ☁️" button on that message.
-  - Declining sends nothing.
 - **Structured output on both backends:** translation, resolved references, new
   entities, updated summary and a confidence score. Chrome's `responseConstraint`
   on-device, `responseSchema` in the cloud.

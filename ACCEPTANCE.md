@@ -28,9 +28,9 @@ Status: ✅ done & verified · 🟡 built, needs a check by Ryan · ⬜ not star
 | # | Criterion | Status |
 |---|---|---|
 | C1 | Both languages in the on-device list + Nano ready → `PREFER_ON_DEVICE`, ⚡ badge | 🟡 |
-| C2 | Unsupported language or Nano not ready → consent dialog → `ONLY_IN_CLOUD`, ☁️ badge | 🟡 |
+| C2 | Unsupported language or Nano not ready → straight to `ONLY_IN_CLOUD` (no prompt), ☁️ badge | 🟡 |
 | C3 | On-device confidence below threshold → offer cloud re-check, badge says "re-checked" | 🟡 |
-| C4 | Declining consent → turn not sent anywhere, bubble says so | 🟡 |
+| C4 | (Removed) No cloud consent prompt, for fluency; the badge provides transparency | ✅ |
 | C5 | Structured JSON output on both backends (translation, references, entities, summary, confidence) | 🟡 |
 | C6 | Context memory (summary + entities + last 3 turns) inside each prompt; memory panel shows it | 🟡 |
 | C7 | "She/it" style references shown as chips, e.g. `she → daughter` | 🟡 |
@@ -42,7 +42,7 @@ Status: ✅ done & verified · 🟡 built, needs a check by Ryan · ⬜ not star
 | D1 | Remote Config: cloud model, on-device language list, confidence threshold, with in-app defaults | 🟡 |
 | D2 | Remote Config template in repo, deployable with `firebase deploy --only remoteconfig` | ✅ dry-run passed |
 | D3 | No accounts, no saving, no history (dropped by design: plug-and-play small talk) | ✅ removed |
-| D4 | ↺ clears feeds, memory and cloud consent; auto-clear after 5 min of silence; language change does NOT clear | 🟡 |
+| D4 | ↺ clears feeds and memory; auto-clear after 5 min of silence; language change does NOT clear | 🟡 |
 | D7 | Firestore rules fully closed (nothing is stored) | 🟡 deploy |
 
 ## E. Quality
