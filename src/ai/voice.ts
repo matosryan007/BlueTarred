@@ -56,6 +56,9 @@ export class Voice {
   }
 
   /** Speaks text in the given language; returns false if it couldn't. */
+  /** True after the TTS request failed because the daily quota is used up. */
+  quotaHit = false;
+
   async say(text: string, speechLang: string, voiceName: string): Promise<boolean> {
     if (!text) return false;
     this.stop();
@@ -65,6 +68,7 @@ export class Voice {
       return true;
     } catch (err) {
       console.warn("Natural voice failed", err);
+      this.quotaHit = /429|quota/i.test(String((err as Error)?.message ?? err));
       return false;
     }
   }

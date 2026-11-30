@@ -247,9 +247,11 @@ async function handleTurn(s: Side, text: string) {
 async function speakTo(listener: Side, text: string, lang: string) {
   const spoken = await voice.say(text, langByCode(lang).speech, ttsVoice(listener));
   if (!spoken) {
-    q<HTMLElement>(listener, ".live").textContent = navigator.onLine
-      ? "Couldn't play the voice this time. The translation is above."
-      : "Offline: the translation is shown but not spoken.";
+    q<HTMLElement>(listener, ".live").textContent = !navigator.onLine
+      ? "Offline: the translation is shown but not spoken."
+      : voice.quotaHit
+        ? "Voice limit reached (Gemini TTS daily quota). The translation is shown above."
+        : "Couldn't play the voice this time. The translation is above.";
   }
 }
 
