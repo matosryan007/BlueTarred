@@ -14,6 +14,8 @@ import {
   emptyMemory,
   takeNotes,
   translateFast,
+  warmUp,
+  type NoteTurn,
   type Memory,
   type Mode,
   type Notes,
@@ -49,7 +51,23 @@ let memoryGen = 0; // bumps on clear, so late background notes are dropped
 
 const listener = new Listener();
 const voice = new Voice();
-let notesChain: Promise<void> = Promise.resolve(); // background notes run one at a time
+
+// Background memory notes share Gemini Nano with translations. A translation
+// always goes first: notes wait until the screen is idle, finished turns are
+// batched into one notes call, and a running notes call is cancelled (and
+// retried later) when someone starts a new turn.
+interface PendingNote {
+  s: Side;
+  turn: NoteTurn;
+  t: Translation;
+  mode: Mode;
+  bubble: HTMLElement;
+  gen: number;
+}
+let pendingNotes: PendingNote[] = [];
+let notesAbort: AbortController | null = null;
+let notesTimer = 0;
+const NOTES_IDLE_MS = 700;
 
 // ---------- DOM helpers ----------
 const byId = <T extends HTMLElement>(id: string) =>
@@ -69,7 +87,10 @@ function el(tag: string, cls = "", text = "") {
 // ---------- Setup ----------
 for (const s of ["A", "B"] as Side[]) {
   const select = q<HTMLSelectElement>(s, ".lang");
-  select.addEventListener("change", () => (state.lang[s] = select.value));
+  select.addEventListener("change", () => {
+    state.lang[s] = select.value;
+    warmCurrentPair();
+  });
 
   // Talk / Text switch
   for (const opt of sideEl(s).querySelectorAll<HTMLButtonElement>(".mode-opt")) {
@@ -184,6 +205,7 @@ async function handleTurn(s: Side, text: string) {
   const from = state.lang[s];
   const to = state.lang[other(s)];
   state.busy = true;
+  pauseNotes(); // the translation gets Gemini Nano to itself
   render();
 
   addBubble(s, "mine", text);
@@ -209,7 +231,7 @@ async function handleTurn(s: Side, text: string) {
     void speakTo(other(s), t.translation, to);
 
     // Background step: memory notes + confidence. Doesn't block the next turn.
-    queueNotes(s, text, t, from, to, mode, bubble);
+    pendingNotes.push({ s, turn: { text, translation: t.translation, from, to }, t, mode, bubble, gen: memoryGen });
   } catch (err) {
     console.error(err);
     fillBubble(bubble, `Error: ${(err as Error).message}`, text, null);
@@ -218,6 +240,7 @@ async function handleTurn(s: Side, text: string) {
     render();
     window.clearTimeout(idleTimer);
     idleTimer = window.setTimeout(reset, IDLE_CLEAR_MS);
+    scheduleNotes();
   }
 }
 
@@ -230,31 +253,48 @@ async function speakTo(listener: Side, text: string, lang: string) {
   }
 }
 
-function queueNotes(
-  s: Side,
-  text: string,
-  t: Translation,
-  from: string,
-  to: string,
-  mode: Mode,
-  bubble: HTMLElement,
-) {
-  const gen = memoryGen;
-  notesChain = notesChain.then(async () => {
-    try {
-      if (gen !== memoryGen) return;
-      const notes = await takeNotes(text, t.translation, from, to, state.memory, mode);
-      if (gen !== memoryGen) return; // cleared while we were working
-      state.memory = applyNotes(state.memory, notes);
-      renderMemory(notes);
-      addChips(bubble, notes);
-      if (t.via === "on_device" && notes.confidence < confidenceThreshold()) {
-        offerRecheck(s, text, from, to, notes.confidence, bubble);
-      }
-    } catch (err) {
+function pauseNotes() {
+  window.clearTimeout(notesTimer);
+  notesAbort?.abort();
+}
+
+function scheduleNotes() {
+  window.clearTimeout(notesTimer);
+  notesTimer = window.setTimeout(runNotes, NOTES_IDLE_MS);
+}
+
+async function runNotes() {
+  if (notesAbort || state.busy || pendingNotes.length === 0) return;
+  const batch = pendingNotes.filter((n) => n.gen === memoryGen);
+  pendingNotes = [];
+  if (batch.length === 0) return;
+
+  const ctrl = new AbortController();
+  notesAbort = ctrl;
+  const last = batch[batch.length - 1];
+  // Cloud if any turn in the batch was cloud-only; otherwise on-device first.
+  const mode = batch.some((n) => n.mode === InferenceMode.ONLY_IN_CLOUD)
+    ? InferenceMode.ONLY_IN_CLOUD
+    : last.mode;
+  try {
+    const notes = await takeNotes(batch.map((n) => n.turn), state.memory, mode, ctrl.signal);
+    if (last.gen !== memoryGen) return; // cleared while we were working
+    state.memory = applyNotes(state.memory, notes);
+    renderMemory(notes);
+    addChips(last.bubble, notes);
+    if (last.t.via === "on_device" && notes.confidence < confidenceThreshold()) {
+      offerRecheck(last.s, last.turn.text, last.turn.from, last.turn.to, notes.confidence, last.bubble);
+    }
+  } catch (err) {
+    if (ctrl.signal.aborted) {
+      pendingNotes = batch.concat(pendingNotes); // a translation took priority; retry later
+    } else {
       console.warn("Memory notes failed (translation is unaffected)", err);
     }
-  });
+  } finally {
+    notesAbort = null;
+    if (!state.busy && pendingNotes.length) scheduleNotes();
+  }
 }
 
 /** Low on-device confidence: a button to re-run this turn in the cloud. */
@@ -295,7 +335,8 @@ function offerRecheck(
 async function chooseMode(from: string, to: string): Promise<Mode | null> {
   const onDevice = deviceLanguages();
   const pairOnDevice = onDevice.has(from) && onDevice.has(to);
-  state.device = await deviceStatus();
+  // Availability is cached once Nano is ready; re-check only until then.
+  if (state.device !== "available") state.device = await deviceStatus();
   if (pairOnDevice && state.device === "available") {
     return InferenceMode.PREFER_ON_DEVICE;
   }
@@ -438,6 +479,8 @@ function reset() {
   byId<HTMLElement>("mem-entities").replaceChildren();
   byId<HTMLElement>("mem-refs").replaceChildren();
   memoryGen++; // late background notes from the old conversation are dropped
+  pendingNotes = [];
+  pauseNotes();
   render();
 }
 
@@ -450,8 +493,18 @@ const STATUS_TEXT: Record<DeviceStatus, string> = {
   unsupported: "not supported (cloud only)",
 };
 
+/** Preloads Gemini Nano for the selected pair while nobody is talking. */
+function warmCurrentPair() {
+  const { A, B } = state.lang;
+  const onDevice = deviceLanguages();
+  if (state.device !== "available" || A === B || !onDevice.has(A) || !onDevice.has(B)) return;
+  if (state.busy || state.active) return;
+  void warmUp(A, B);
+}
+
 async function refreshDevice() {
   state.device = await deviceStatus();
+  warmCurrentPair();
   byId<HTMLElement>("device-status").textContent = STATUS_TEXT[state.device];
   const btn = byId<HTMLButtonElement>("init-device");
   btn.hidden = !(state.device === "downloadable" || state.device === "downloading");

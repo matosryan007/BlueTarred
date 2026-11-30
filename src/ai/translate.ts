@@ -205,9 +205,19 @@ const deviceNotesSchema = {
   required: ["resolvedReferences", "newEntities", "summary", "confidence"],
 };
 
+// Chrome's prompt() accepts an AbortSignal in its options. The SDK passes this
+// object through to Chrome on every on-device call, so we keep a reference and
+// set .signal per call to be able to cancel a running notes request.
+const notesPromptOptions = new Map<string, { responseConstraint: object; signal?: AbortSignal }>();
+
 function notetakerFor(mode: Mode, from: string, to: string) {
   const cloud = cloudModel();
-  return cached(`n:${mode}:${cloud}:${from}:${to}`, () =>
+  const key = `n:${mode}:${cloud}:${from}:${to}`;
+  if (!notesPromptOptions.has(key)) {
+    notesPromptOptions.set(key, { responseConstraint: deviceNotesSchema });
+  }
+  const promptOptions = notesPromptOptions.get(key)!;
+  const model = cached(key, () =>
     getGenerativeModel(ai, {
       mode,
       inCloudParams: {
@@ -223,38 +233,61 @@ function notetakerFor(mode: Mode, from: string, to: string) {
           expectedInputs: [{ type: "text", languages: uniq(["en", from, to]) }],
           expectedOutputs: [{ type: "text", languages: ["en"] }],
         },
-        promptOptions: { responseConstraint: deviceNotesSchema },
+        promptOptions,
       },
     }),
   );
+  return { model, promptOptions };
 }
 
-/** Updates the conversation notes after a turn. Runs off the critical path. */
+export interface NoteTurn {
+  text: string;
+  translation: string;
+  from: string;
+  to: string;
+}
+
+/**
+ * Updates the conversation notes for one or more finished turns. Runs off the
+ * critical path; pass a signal so a new translation can cancel it and go first.
+ */
 export async function takeNotes(
-  text: string,
-  translation: string,
-  from: string,
-  to: string,
+  turns: NoteTurn[],
   mem: Memory,
   mode: Mode,
+  signal?: AbortSignal,
 ): Promise<Notes> {
+  const last = turns[turns.length - 1];
+  const messages = turns
+    .map(
+      (t) =>
+        `Message (${langByCode(t.from).name}): ${t.text}\nTranslation (${langByCode(t.to).name}): ${t.translation}`,
+    )
+    .join("\n\n");
   const entities = mem.entities.length
     ? mem.entities.map((e) => `- ${e.name} (${e.type}): ${e.note}`).join("\n")
     : "(none yet)";
-  const prompt = `You keep notes for a live interpreter. Read the newest message and its translation, then answer in JSON (all notes in English):
-- resolvedReferences: words in the newest message that point to something said earlier (like "it", "she", "there") and what each refers to. Empty if none.
-- newEntities: people, objects or places first mentioned in the newest message, with type and a short note. Empty if none.
+  const prompt = `You keep notes for a live interpreter. Read the newest message(s) and translation(s), then answer in JSON (all notes in English):
+- resolvedReferences: words in the newest message(s) that point to something said earlier (like "it", "she", "there") and what each refers to. Empty if none.
+- newEntities: people, objects or places first mentioned in the newest message(s), with type and a short note. Empty if none.
 - summary: updated summary of the whole conversation, at most 50 words.
-- confidence: number from 0 to 1, how accurate the translation is.
+- confidence: number from 0 to 1, how accurate the last translation is.
 
 Summary so far: ${mem.summary || "(start of conversation)"}
 Known people and things:
 ${entities}
 
-Newest message (${langByCode(from).name}): ${text}
-Translation (${langByCode(to).name}): ${translation}`;
+${messages}`;
 
-  const result = await notetakerFor(mode, from, to).generateContent(prompt);
+  // Same language pair either way round, so one model per pair is enough.
+  const { model, promptOptions } = notetakerFor(mode, last.from, last.to);
+  promptOptions.signal = signal; // on-device cancel
+  let result;
+  try {
+    result = await model.generateContent(prompt, { signal }); // cloud cancel
+  } finally {
+    promptOptions.signal = undefined;
+  }
   const via: Via =
     result.response.inferenceSource === InferenceSource.ON_DEVICE
       ? "on_device"
@@ -302,3 +335,17 @@ export function applyNotes(mem: Memory, n: Notes): Memory {
 const uniq = (xs: string[]) => [...new Set(xs)];
 const clamp = (n: number) =>
   Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 1;
+
+/**
+ * Loads Gemini Nano into memory for a language pair before the first real turn,
+ * so the first translation doesn't pay the model-load cost. On-device only.
+ */
+export async function warmUp(from: string, to: string) {
+  try {
+    await translatorFor(InferenceMode.ONLY_ON_DEVICE, from, to).generateContent(
+      translatePrompt("Hello", from, to, emptyMemory()),
+    );
+  } catch (err) {
+    console.debug("Warm-up skipped", err);
+  }
+}
